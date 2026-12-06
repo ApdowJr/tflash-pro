@@ -28,12 +28,12 @@ register();
 
 const { registerHooks } = await import("node:module");
 const failingWorkspace = `data:text/javascript,${encodeURIComponent(
-  'throw new Error("Failed to fetch dynamically imported module: coder-workspace");',
+  'throw new Error("Failed to fetch dynamically imported module: research-workspace");',
 )}`;
 let workspaceImports = 0;
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === "@/components/coder/coder-workspace") {
+    if (specifier === "@/components/research/research-workspace") {
       workspaceImports += 1;
       return { url: failingWorkspace, shortCircuit: true };
     }
@@ -117,7 +117,7 @@ test("a failed workspace chunk leaves the conversation and composer usable", asy
     h(TooltipProvider, null,
       h(AgentChat, {
         account: { id: "chunk-test", kind: "supabase", name: "Test", email: "test@example.test" },
-        initialMode: "coder",
+        initialMode: "research",
       }))));
 
   // The panel explains the failure inside its own column.
@@ -126,7 +126,7 @@ test("a failed workspace chunk leaves the conversation and composer usable", asy
   assert.ok(screen.getAllByText(translate("en", "workspacePanelReload")).length > 0);
 
   // The conversation itself is still mounted and usable.
-  const composer = await screen.findByPlaceholderText(translate("en", "coderPlaceholder"));
+  const composer = await screen.findByPlaceholderText(translate("en", "researchPlaceholder"));
   assert.equal(composer.hasAttribute("disabled"), false);
   assert.ok(workspaceImports >= 1);
   assert.ok(consoleErrors.some((entry) => entry.includes("workspace panel failed")));
