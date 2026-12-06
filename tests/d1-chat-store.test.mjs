@@ -10,7 +10,7 @@ test("chat reads and mutations always scope both owner and session",()=>{
 test("message append allocates sequence in one owner-scoped SQL statement",()=>{
  assert.match(source,/COALESCE\(\(SELECT MAX\(sequence\)\+1/);
  assert.match(source,/UNIQUE|sequence/);
- assert.match(source,/for \\(let attempt = 0; attempt < 3; attempt \\+= 1\\)/);
+ assert.match(source,/for \(let attempt = 0; attempt < 3; attempt \+= 1\)/);
  assert.match(source,/Concurrent message append could not be serialized/);
  assert.match(source,/ON DELETE CASCADE|deleted_at/);
 });
