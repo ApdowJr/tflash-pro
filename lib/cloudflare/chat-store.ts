@@ -217,7 +217,11 @@ export async function appendOwnedMessage(
   if (typeof input.content !== "string" || input.content.length > MAX_CONTENT) {
     throw new TypeError("Message content is invalid.");
   }
-  const partsJson = input.parts === undefined ? null : JSON.stringify(input.parts);
+  const serializedParts = input.parts === undefined ? null : JSON.stringify(input.parts);
+  if (input.parts !== undefined && typeof serializedParts !== "string") {
+    throw new TypeError("Message parts are invalid.");
+  }
+  const partsJson = serializedParts ?? null;
   if (partsJson !== null && partsJson.length > MAX_CONTENT) {
     throw new TypeError("Message parts are too large.");
   }
