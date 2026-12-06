@@ -152,10 +152,8 @@ test("EmptyState exposes interactive mode pills and provider onboarding banner o
   await userEvent.setup().click(screen.getByRole("button", { name: "Connect provider" }));
   assert.equal(settingsOpened, 1);
 
-  const coderBtn = screen.getByRole("button", { name: "Coder" });
-  assert.equal(coderBtn.getAttribute("aria-pressed"), "false");
-  await userEvent.setup().click(coderBtn);
-  assert.deepEqual(modes, ["coder"]);
+  assert.equal(screen.queryByRole("button", { name: "Coder" }), null);
+  assert.deepEqual(modes, []);
 
   // Connected gateway hides the onboarding prompt
   view.unmount();
@@ -388,15 +386,9 @@ test("AgentChat supports Regenerate, inline Edit & Resend, Retry on error, Ctrl+
     fireEvent.keyDown(window, { key: "b", ctrlKey: true });
     await waitFor(() => assert.ok(screen.getByRole("button", { name: "Expand sidebar" })));
 
-    // Resizable separator adjusts split percentage on keyboard arrows + workspace expand works
-    const separator = screen.getByRole("separator", { name: "Resize conversation and workspace split" });
-    const before = Number(separator.getAttribute("aria-valuenow"));
-    fireEvent.keyDown(separator, { key: "ArrowRight" });
-    assert.equal(Number(separator.getAttribute("aria-valuenow")), before + 3);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Expand workspace" }));
-    assert.equal(screen.queryByRole("separator"), null);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Restore split view" }));
-    assert.ok(screen.getByRole("separator"));
+    // Legacy Coder sessions fail closed to ordinary Chat: no workspace split or shell UI.
+    assert.equal(screen.queryByRole("separator", { name: "Resize conversation and workspace split" }), null);
+    assert.equal(screen.queryByRole("region", { name: "Coder workspace" }), null);
   } finally {
     hook.deregister();
     delete globalThis.__auditAgent;

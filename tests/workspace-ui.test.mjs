@@ -1039,12 +1039,13 @@ test("the composer renders no model chip when the caller has no picker", () => {
 });
 
 
-test("agent mode selector exposes three accessible choices and changes the selected mode", async () => {
+test("agent mode selector exposes only available accessible choices and changes the selected mode", async () => {
   const selected = [];
   render(h(AgentModePicker, { mode: "chat", onChange: (mode) => selected.push(mode), language: "so", disabled: false }));
   const group = screen.getByRole("group", { name: "Habka agent-ka" });
-  assert.equal(within(group).getAllByRole("button").length, 3);
+  assert.equal(within(group).getAllByRole("button").length, 2);
   assert.equal(screen.getByRole("button", { name: "Sheeko" }).getAttribute("aria-pressed"), "true");
+  assert.equal(within(group).queryByRole("button", { name: "Coder" }), null);
   await userEvent.click(screen.getByRole("button", { name: "Cilmi-baaris" }));
   assert.deepEqual(selected, ["research"]);
 });

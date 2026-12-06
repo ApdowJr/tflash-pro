@@ -5,7 +5,7 @@ import { FlashMark } from "@/components/brand/logo";
 import { useAppSettings } from "@/components/settings/app-settings";
 import type { TranslationKey } from "@/components/settings/i18n";
 import { usePromptInputController } from "@/components/ai-elements/prompt-input";
-import { AGENT_MODES, type AgentMode } from "@/lib/agent-modes";
+import { AVAILABLE_AGENT_MODES, AGENT_MODES, type AgentMode } from "@/lib/agent-modes";
 import { cn } from "@/lib/utils";
 
 const MODE_PROMPTS: Record<AgentMode, readonly [TranslationKey, TranslationKey]> = {
@@ -37,7 +37,7 @@ export function EmptyState({
 }) {
   const { t, settings, hydrated, providersLoaded, isConnected } = useAppSettings();
   const controller = usePromptInputController();
-  const activeMode = AGENT_MODES.find((item) => item.id === mode) ?? AGENT_MODES[0];
+  const activeMode = AGENT_MODES.find((item) => item.id === mode && item.id !== "coder") ?? AVAILABLE_AGENT_MODES[0];
   const needsProvider = hydrated && providersLoaded && !isConnected(settings.providerId);
 
   const addPrompt = (prompt: TranslationKey) => {
@@ -71,7 +71,7 @@ export function EmptyState({
           className="mt-6 flex flex-wrap justify-center gap-2"
           role="group"
         >
-          {AGENT_MODES.map((item) => {
+          {AVAILABLE_AGENT_MODES.map((item) => {
             const Icon = MODE_ICONS[item.id];
             const selected = item.id === mode;
             return (
