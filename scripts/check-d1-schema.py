@@ -80,9 +80,9 @@ must_reject(
     ("bob","chat-alice"),
     "Tenant-isolation failure: Bob created permissions for Alice's chat",
 )
-db.execute("INSERT INTO tflash_permission_epochs(owner_id,session_id) VALUES(?,?)", ("alice","chat-alice"))
+db.execute("INSERT INTO tflash_permission_epochs(owner_id,session_id,revision) VALUES(?,?,?)", ("alice","chat-alice","00000000-0000-4000-8000-000000000001"))
 db.execute("INSERT INTO tflash_messages(id,session_id,owner_id,sequence,role,content,created_at) VALUES(?,?,?,?,?,?,?)", ("good","chat-alice","alice",0,"user","owned",1))
-db.execute("INSERT INTO tflash_permission_grants(owner_id,session_id,origin,expires_at) VALUES(?,?,?,?)", ("alice","chat-alice","https://example.test",9999999999))
+db.execute("INSERT INTO tflash_permission_grants(owner_id,session_id,origin,expires_at,revision) VALUES(?,?,?,?,?)", ("alice","chat-alice","https://example.test",9999999999,"00000000-0000-4000-8000-000000000002"))
 must_reject(
     "INSERT INTO tflash_workspaces(owner_id,workspace_json,updated_at) VALUES(?,?,?)",
     ("alice","[]",1),
