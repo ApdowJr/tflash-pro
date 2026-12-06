@@ -4,7 +4,9 @@ import { withEve } from "eve/next";
 
 // Make Wrangler-backed D1 and Workers AI bindings available during local
 // Next.js development. Production bindings are supplied by the Worker runtime.
-initOpenNextCloudflareForDev();
+// CI and local builds must never attempt an authenticated remote Wrangler session.
+// The adapter uses local Miniflare bindings by default; remote bindings are opt-in.
+initOpenNextCloudflareForDev({ remoteBindings: false });
 
 /**
  * Security headers.
