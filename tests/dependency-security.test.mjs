@@ -19,7 +19,7 @@ test("the actual Mermaid sanitizer is patched and removes executable HTML/SVG", 
   const dom = new JSDOM("");
   try {
     const purify = createDOMPurify(dom.window);
-    assert.equal(purify.version, "3.4.17");
+    assert.equal(purify.version, "3.5.0");
     for (const source of [
       '<img src=x onerror="alert(1)"><script>alert(1)</script>',
       '<svg><g onload="alert(1)"></g><a href="javascript:alert(1)">link</a></svg>',
