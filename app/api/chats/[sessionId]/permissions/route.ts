@@ -13,7 +13,9 @@ const reply = (body: object, status = 200) =>
 async function ownerFor(req: Request, ctx: Context) {
   const { sessionId } = await ctx.params;
   const o = await ownedChat(req, sessionId);
-  return o ? { kind: o.kind, id: o.userId, sessionId } : null;
+  if (!o) return null;
+  const d1Backed = o.kind === "vercel" && Boolean(o.authUserId) && !o.legacy;
+  return { kind: o.kind, id: d1Backed ? o.authUserId! : o.userId, sessionId, ...(d1Backed ? { storage: "d1" as const } : {}) };
 }
 async function handleGet(req: Request, ctx: Context) {
   const o = await ownerFor(req, ctx);
