@@ -6,6 +6,7 @@ allowBuilds:
   workerd: true
   sharp: false
   '@mongodb-js/zstd': false
+  core-js-pure: false
   node-liblzma: false
 
 # Scoped security floors. Keep Undici majors separate for SDK/Eve compatibility.
