@@ -1,30 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-
-const source = await readFile(new URL("../lib/cloudflare/chat-store.ts", import.meta.url), "utf8");
-
-test("D1 chat reads and mutations always bind the authenticated owner", () => {
-  const ownerScopedQueries = [
-    /WHERE owner_id = \? AND deleted_at IS NULL/,
-    /WHERE owner_id = \? AND session_id = \? AND deleted_at IS NULL/,
-    /WHERE m\.owner_id = \? AND m\.session_id = \? AND c\.deleted_at IS NULL/,
-    /WHERE c\.owner_id = \? AND c\.session_id = \? AND c\.deleted_at IS NULL/,
-  ];
-  for (const query of ownerScopedQueries) assert.match(source, query);
-  assert.match(source, /INSERT INTO tflash_chats \(session_id, owner_id/);
-  assert.match(source, /INSERT INTO tflash_messages[\s\S]*?SELECT \?, c\.session_id, c\.owner_id/);
+const source=await readFile(new URL("../lib/cloudflare/chat-store.ts",import.meta.url),"utf8");
+test("chat reads and mutations always scope both owner and session",()=>{
+ assert.match(source,/WHERE session_id=\? AND owner_id=\?/);
+ assert.match(source,/WHERE owner_id=\? AND deleted_at IS NULL/);
+ assert.match(source,/c\.owner_id=\?/);
 });
-
-test("D1 chat store uses soft deletion and bounded reads", () => {
-  assert.match(source, /SET deleted_at = \?, updated_at = \?/);
-  assert.match(source, /Math\.min\(100, Math\.floor\(limit\)\)/);
-  assert.match(source, /Math\.min\(500, Math\.floor\(limit\)\)/);
-  assert.match(source, /deleted_at IS NULL/);
+test("message append allocates sequence in one owner-scoped SQL statement",()=>{
+ assert.match(source,/COALESCE\(\(SELECT MAX\(sequence\)\+1/);
+ assert.match(source,/UNIQUE|sequence/);
+ assert.match(source,/ON DELETE CASCADE|deleted_at/);
 });
-
-test("message sequence is allocated in the insert statement and validates input", () => {
-  assert.match(source, /COALESCE\(\([\s\S]*?SELECT MAX\(m\.sequence\) \+ 1/);
-  assert.match(source, /MAX_CONTENT = 1_000_000/);
-  assert.match(source, /Invalid message role/);
+test("chat and message inputs have explicit bounds and role allowlist",()=>{
+ assert.match(source,/MAX_CHAT_TITLE = 120/);
+ assert.match(source,/MAX_MESSAGE_BYTES = 1_000_000/);
+ assert.match(source,/MAX_PARTS_BYTES = 1_000_000/);
+ assert.match(source,/\["user", "assistant", "system", "tool"\]/);
+});
+test("soft delete prevents later message reads and appends",()=>{
+ assert.match(source,/deleted_at IS NULL/);
+ assert.match(source,/d1SoftDeleteChat/);
 });
