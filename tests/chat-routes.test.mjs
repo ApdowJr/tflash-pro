@@ -8,6 +8,7 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "server-only") return { url: "data:text/javascript,export {}", shortCircuit: true };
     if (specifier === "@/lib/identity") return { url: "data:text/javascript,export async function currentPrincipal() { return globalThis.__tflashMockPrincipal(); }", shortCircuit: true };
+    if (specifier === "@/lib/cloudflare/auth") return { url: "data:text/javascript,export function getRequestD1Database() { return globalThis.__tflashMockD1(); }", shortCircuit: true };
     if (specifier === "@/lib/supabase/server") {
       return { url: "data:text/javascript,export async function serverSupabase() { return globalThis.__tflashMockSupabase(); }", shortCircuit: true };
     }
@@ -31,11 +32,58 @@ process.env.VERCEL_AUTOMATION_BYPASS_SECRET = "server-only-test-bypass";
 
 let currentUser = null;
 let currentKind = "supabase";
+let currentAuthUserId = null;
 let selectError = null;
 let insertError = null;
 const originalGlobalFetch = globalThis.fetch;
-globalThis.__tflashMockPrincipal = () => currentUser ? { id: currentUser, kind: currentKind, name: "Test", email: "test@example.test" } : null;
+globalThis.__tflashMockPrincipal = () => currentUser ? { id: currentUser, kind: currentKind, ...(currentAuthUserId ? { authUserId: currentAuthUserId } : {}), name: "Test", email: "test@example.test" } : null;
 const rows = new Map();
+const d1Rows = new Map();
+let failD1 = false;
+const d1 = {
+  prepare(sql) {
+    let values = [];
+    return {
+      bind(...args) { values = args; return this; },
+      async all() {
+        if (failD1) throw new Error("D1 unavailable");
+        if (sql.includes("FROM tflash_chats") && sql.includes("WHERE owner_id=?")) {
+          const [ownerId, limit] = values;
+          return { success: true, results: [...d1Rows.values()].filter(row => row.owner_id === ownerId && row.deleted_at === null).sort((a,b)=>b.updated_at-a.updated_at).slice(0,limit).map(row=>({session_id:row.session_id,title:row.title,created_at:row.created_at,updated_at:row.updated_at})) };
+        }
+        throw new Error("Unexpected D1 all query");
+      },
+      async first() {
+        if (failD1) throw new Error("D1 unavailable");
+        const [sessionId, ownerId] = values;
+        const row = d1Rows.get(sessionId);
+        if (!row || row.owner_id !== ownerId || row.deleted_at !== null) return null;
+        return { session_id: row.session_id, title: row.title, created_at: row.created_at, updated_at: row.updated_at };
+      },
+      async run() {
+        if (failD1) throw new Error("D1 unavailable");
+        if (sql.includes("INSERT INTO tflash_chats")) {
+          const [session_id, owner_id, title, created_at, updated_at] = values;
+          if (d1Rows.has(session_id)) return { success:true, meta:{changes:0} };
+          d1Rows.set(session_id,{session_id,owner_id,title,created_at,updated_at,deleted_at:null});
+          return { success:true, meta:{changes:1} };
+        }
+        if (sql.includes("SET title=")) {
+          const [title,updated_at,session_id,owner_id]=values;const row=d1Rows.get(session_id);
+          if(!row||row.owner_id!==owner_id||row.deleted_at!==null)return {success:true,meta:{changes:0}};
+          Object.assign(row,{title,updated_at});return {success:true,meta:{changes:1}};
+        }
+        if (sql.includes("SET deleted_at=")) {
+          const [deleted_at,updated_at,session_id,owner_id]=values;const row=d1Rows.get(session_id);
+          if(!row||row.owner_id!==owner_id||row.deleted_at!==null)return {success:true,meta:{changes:0}};
+          Object.assign(row,{deleted_at,updated_at});return {success:true,meta:{changes:1}};
+        }
+        throw new Error("Unexpected D1 run query");
+      },
+    };
+  },
+};
+globalThis.__tflashMockD1 = () => d1;
 
 class Query {
   constructor(user) { this.user = user; this.filters = []; this.action = "select"; }
@@ -76,8 +124,8 @@ function jsonRequest(url, method, headers = {}, body = {}) {
 const detail = (id) => ({ params: Promise.resolve({ sessionId: id }) });
 
 afterEach(() => {
-  currentUser = null; currentKind = "supabase"; selectError = null; insertError = null;
-  rows.clear(); delete globalThis.__realSupabase; globalThis.fetch = originalGlobalFetch;
+  currentUser = null; currentKind = "supabase"; currentAuthUserId = null; selectError = null; insertError = null;
+  rows.clear(); d1Rows.clear(); failD1 = false; delete globalThis.__realSupabase; globalThis.fetch = originalGlobalFetch;
 });
 
 test("chat routes reject unauthenticated callers and non-JSON mutations", async () => {
@@ -425,4 +473,47 @@ test("creation preflight and index insert are bounded and report uncertainty by 
       assert.equal(body.creationNotStarted,stage==='preflight'?true:undefined);assert.equal(eveCalls,stage==='preflight'?0:1);
     }
   } finally {AbortSignal.timeout=original;}
+});
+
+test("D1-backed Vercel chat history, rename and delete are scoped to the Better Auth user", async () => {
+  currentUser = "vercel:alice";
+  currentKind = "vercel";
+  currentAuthUserId = "better-auth-user-a";
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push(String(url));
+    if (String(url).endsWith("/eve/v1/session")) return Response.json({ sessionId: "d1-chat-a" });
+    if (String(url).endsWith("/eve/v1/session/d1-chat-a/end")) return Response.json({ ok: true });
+    throw new Error("Unexpected Eve call");
+  };
+
+  const created = await POST(jsonRequest("https://app.test/api/chats", "POST", { cookie: "better-auth-test" }));
+  assert.equal(created.status, 201);
+  const { sessionId, ownerProof } = await created.json();
+  assert.equal(sessionId, "d1-chat-a");
+  assert.equal(d1Rows.get(sessionId).owner_id, "better-auth-user-a");
+  assert.equal((await (await GET(new Request("https://app.test/api/chats"))).json()).chats.length, 0);
+
+  const proofHeaders = { [OWNER_PROOF_HEADER]: ownerProof };
+  const renamed = await chatRoute.PATCH(jsonRequest("https://app.test/api/chats/d1-chat-a", "PATCH", proofHeaders, { title: "D1 chat" }), detail("d1-chat-a"));
+  assert.equal(renamed.status, 200);
+  assert.equal((await renamed.json()).title, "D1 chat");
+  const listed = await (await GET(new Request("https://app.test/api/chats"))).json();
+  assert.equal(listed.storage, "account");
+  assert.equal(listed.chats[0].title, "D1 chat");
+  assert.equal(listed.chats[0].proof, ownerProof);
+
+  currentUser = "vercel:bob";
+  currentAuthUserId = "better-auth-user-b";
+  assert.deepEqual((await (await GET(new Request("https://app.test/api/chats"))).json()).chats, []);
+  assert.equal((await chatRoute.PATCH(jsonRequest("https://app.test/api/chats/d1-chat-a", "PATCH", proofHeaders, { title: "stolen" }), detail("d1-chat-a"))).status, 404);
+  assert.equal((await chatRoute.DELETE(jsonRequest("https://app.test/api/chats/d1-chat-a", "DELETE", proofHeaders), detail("d1-chat-a"))).status, 404);
+
+  currentUser = "vercel:alice";
+  currentAuthUserId = "better-auth-user-a";
+  const deleted = await chatRoute.DELETE(jsonRequest("https://app.test/api/chats/d1-chat-a", "DELETE", { ...proofHeaders, cookie: "better-auth-test" }), detail("d1-chat-a"));
+  assert.equal(deleted.status, 200);
+  assert.ok(d1Rows.get("d1-chat-a").deleted_at);
+  assert.deepEqual((await (await GET(new Request("https://app.test/api/chats"))).json()).chats, []);
+  assert.equal(calls.length, 2);
 });

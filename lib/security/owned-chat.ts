@@ -1,5 +1,7 @@
 import { expectedPrincipalMatches } from "@/lib/security/expected-principal";
 import { currentPrincipal } from "@/lib/identity";
+import { getRequestD1Database } from "@/lib/cloudflare/auth";
+import { d1GetChat } from "@/lib/cloudflare/chat-store";
 import { serverSupabase } from "@/lib/supabase/server";
 import { OWNER_PROOF_HEADER, verifyChatOwnership } from "@/lib/security/chat-ownership";
 
@@ -10,9 +12,14 @@ export async function ownedChat(request: Request, sessionId: string, enforceExpe
   if (!principal || (enforceExpectedPrincipal && !expectedPrincipalMatches(request, principal))) return null;
   if (principal.kind === "vercel") {
     const proof = request.headers.get(OWNER_PROOF_HEADER);
-    return verifyChatOwnership(principal.id, sessionId, proof)
-      ? { kind: "vercel" as const, userId: principal.id, proof: proof! }
-      : null;
+    if (!verifyChatOwnership(principal.id, sessionId, proof)) return null;
+    if (principal.authUserId) {
+      try {
+        const chat = await d1GetChat(getRequestD1Database() as never, { id: principal.authUserId, sessionId });
+        if (!chat) return null;
+      } catch { return null; }
+    }
+    return { kind: "vercel" as const, userId: principal.id, authUserId: principal.authUserId, proof: proof! };
   }
   const supabase = await serverSupabase();
   const { data: chat, error } = await supabase.from("tflash_chats")

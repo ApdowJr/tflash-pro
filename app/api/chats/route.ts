@@ -1,4 +1,6 @@
 import { listVercelHistory, vercelHistoryEnabled } from "@/lib/vercel-history-store";
+import { getRequestD1Database } from "@/lib/cloudflare/auth";
+import { d1CreateChat, d1ListChats } from "@/lib/cloudflare/chat-store";
 import { currentPrincipal } from "@/lib/identity";
 import { serverSupabase } from "@/lib/supabase/server";
 import { HEADER_INTEGRATION_TOKENS } from "@/lib/integrations/wire";
@@ -42,6 +44,14 @@ async function handleGet(request: Request): Promise<Response> {
   }
   // Vercel principals cannot use Supabase RLS. The optional service-backed
   // index authenticates this principal and never exposes the service key.
+  if (principal.kind === "vercel" && principal.authUserId) {
+    try {
+      const chats = await d1ListChats(getRequestD1Database() as never, principal.authUserId, 100);
+      return Response.json({ chats: chats.filter((chat) => chat.title !== null).map((chat) => ({
+        id: chat.id, title: chat.title, updatedAt: chat.updatedAt, proof: signChatOwnership(principal.id, chat.id),
+      })), storage: "account" }, { headers: noStore });
+    } catch { return Response.json({ error: "Could not load conversations." }, { status: 503, headers: noStore }); }
+  }
   if (principal.kind === "vercel") {
     if (!vercelHistoryEnabled()) return Response.json({ chats: [], storage: "browser" }, { headers: noStore });
     try { return Response.json({ chats: await listVercelHistory(principal.id), storage: "account" }, { headers: noStore }); }
@@ -84,6 +94,11 @@ async function handlePost(request: Request): Promise<Response> {
     // index is missing or unavailable. A zero-row SELECT verifies the schema
     // and permissions without returning chat data or weakening RLS. Use GET:
     // PostgREST's client can treat an empty-body HEAD 404 as a successful 204.
+    const d1 = principal.kind === "vercel" && principal.authUserId ? getRequestD1Database() : null;
+    if (d1 && principal.authUserId) {
+      // Verify the D1 schema and owner row before creating a remote Eve session.
+      await d1ListChats(d1 as never, principal.authUserId, 1);
+    }
     const supabase = principal.kind === "supabase" ? await serverSupabase() : null;
     if (supabase) {
       const { error } = await waitWithAbort(supabase.from("tflash_chats")
@@ -119,6 +134,11 @@ async function handlePost(request: Request): Promise<Response> {
       return Response.json({ error: "The conversation service returned an invalid response." }, { status: 502 });
     }
     const ownerProof = signChatOwnership(principal.id, sessionId);
+    if (principal.kind === "vercel" && d1 && principal.authUserId) {
+      const created = await d1CreateChat(d1 as never, { id: principal.authUserId, sessionId }, null);
+      if (!created) throw new Error("Could not persist conversation metadata.");
+      return Response.json({ sessionId, ownerProof }, { status: 201, headers: noStore });
+    }
     if (principal.kind === "vercel") {
       return Response.json({ sessionId, ownerProof }, { status: 201, headers: noStore });
     }
