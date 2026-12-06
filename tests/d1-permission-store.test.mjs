@@ -32,3 +32,19 @@ test("grant changes use revision compare-and-swap and exact HTTPS origins",()=>{
 test("pending continuation attempts fail closed for automatic web access",()=>{
  assert.match(source,/state<>'reviewed'/);assert.match(source,/d1ConsumeWebDecision/);
 });
+
+test("D1-backed permission requests use the D1 store while legacy accounts retain Supabase",async()=>{
+ const adapter=await readFile(new URL("../lib/permission-store.ts",import.meta.url),"utf8");
+ const route=await readFile(new URL("../app/api/chats/[sessionId]/permissions/route.ts",import.meta.url),"utf8");
+ const revoke=await readFile(new URL("../app/api/chats/[sessionId]/permissions/revoke-all/route.ts",import.meta.url),"utf8");
+ const channel=await readFile(new URL("../agent/channels/eve.ts",import.meta.url),"utf8");
+ const approval=await readFile(new URL("../agent/lib/web-approval.ts",import.meta.url),"utf8");
+ assert.match(adapter,/owner\\.storage === "d1"/);
+ assert.match(adapter,/d1IssueWebDecision/);
+ assert.match(adapter,/d1ConsumeWebDecision/);
+ assert.match(route,/storage: "d1"/);
+ assert.match(revoke,/storage: "d1"/);
+ assert.match(channel,/tflashD1OwnerId: principal\\.authUserId/);
+ assert.match(approval,/attributes\\?\\.tflashD1OwnerId/);
+ assert.match(approval,/storage: "d1"/);
+});
