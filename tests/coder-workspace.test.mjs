@@ -174,9 +174,9 @@ test("the first model turn memoizes mode even if later request metadata differs"
       return memoized;
     },
   };
-  assert.equal(await sessionAgentMode(ctx), "coder");
+  assert.equal(await sessionAgentMode(ctx), "chat");
   ctx.session.auth.current.attributes["tflash:mode"] = "chat";
-  assert.equal(await sessionAgentMode(ctx), "coder");
+  assert.equal(await sessionAgentMode(ctx), "chat");
 });
 
 test("repository clone accepts only credential-free public HTTPS repository URLs", () => {

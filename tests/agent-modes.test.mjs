@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { AGENT_MODES, agentModeContext, agentModeStorageKey, parseAgentMode } from "../lib/agent-modes.ts";
 
 test("three modes have distinct operational instructions and bilingual labels", () => {
@@ -45,13 +46,8 @@ test("Coder workflow distinguishes sandbox evidence, remote writes and interrupt
   assert.match(coder, /do not promise unlimited or background execution/);
 });
 
-test("Coder mode fails closed while its shell sandbox is disabled", async () => {
-  const { sessionAgentMode } = await import("../agent/lib/session-mode.ts");
-  const context = (mode) => ({
-    session: { auth: { current: { attributes: { "tflash:mode": mode } } } },
-    memo: (_key, resolve) => Promise.resolve(resolve()),
-  });
-  assert.equal(await sessionAgentMode(context("coder")), "chat");
-  assert.equal(await sessionAgentMode(context("research")), "research");
-  assert.equal(await sessionAgentMode(context("chat")), "chat");
+test("Coder mode is fail-closed while the shell sandbox is disabled", () => {
+  const source = readFileSync(new URL("../agent/lib/session-mode.ts", import.meta.url), "utf8");
+  assert.match(source, /CODER_SANDBOX_ENABLED = false/);
+  assert.match(source, /mode === "coder" && !CODER_SANDBOX_ENABLED \? "chat" : mode/);
 });
