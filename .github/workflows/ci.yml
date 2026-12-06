@@ -69,6 +69,8 @@ jobs:
         run: corepack pnpm typecheck
       - name: Build web application
         run: corepack pnpm build
+      - name: Build Cloudflare Worker bundle
+        run: corepack pnpm run build:cloudflare
       - name: Build Eve agent
         run: corepack pnpm build:eve
       # Verify actual compiled-runtime fix; reject missing/tampered backports.
