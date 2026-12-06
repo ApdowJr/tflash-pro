@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: ".nvmrc"
+      - name: Enable Corepack pnpm shims
+        run: corepack enable
       - name: Refresh migration branch lockfile
         if: github.ref == 'refs/heads/migration/cloudflare-workers-ai' && github.event_name == 'push'
         run: |
