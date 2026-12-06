@@ -44,6 +44,8 @@ jobs:
           fi
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
+      - name: Validate D1 schema and tenant isolation
+        run: python3 scripts/check-d1-schema.py
       - name: Dependency security audit
         run: corepack pnpm run audit:security
       - name: Test
