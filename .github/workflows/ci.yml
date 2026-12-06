@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: tflash-${{ github.workflow }}-${{ github.ref }}
@@ -29,6 +29,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: ".nvmrc"
+      - name: Refresh migration branch lockfile
+        if: github.ref == 'refs/heads/migration/cloudflare-workers-ai' && github.event_name == 'push'
+        run: |
+          corepack pnpm install --lockfile-only --no-frozen-lockfile
+          git add pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Lockfile is already current."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(deps): refresh migration branch lockfile"
+            git push origin HEAD:migration/cloudflare-workers-ai
+          fi
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
       - name: Dependency security audit
