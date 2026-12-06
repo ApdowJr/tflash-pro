@@ -17,7 +17,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { useAppSettings } from "@/components/settings/app-settings";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { AGENT_MODES, type AgentMode } from "@/lib/agent-modes";
+import { AVAILABLE_AGENT_MODES, type AgentMode } from "@/lib/agent-modes";
 import { defaultProvider, findModel, getProvider } from "@/lib/providers/catalog";
 
 /**
@@ -135,8 +135,8 @@ export function ChatComposer({
 export function AgentModePicker({ mode, onChange, language, disabled }: { mode: AgentMode; onChange?: (mode: AgentMode) => void; language: "en" | "so"; disabled: boolean }) {
   const icons = { chat: MessageSquareTextIcon, coder: BracesIcon, research: FileSearchIcon };
   return (
-    <div aria-label={language === "so" ? "Habka agent-ka" : "Agent mode"} className="grid grid-cols-3 gap-1 rounded-xl border bg-background/55 p-1" role="group">
-      {AGENT_MODES.map((item) => {
+    <div aria-label={language === "so" ? "Habka agent-ka" : "Agent mode"} className="grid grid-cols-2 gap-1 rounded-xl border bg-background/55 p-1" role="group">
+      {AVAILABLE_AGENT_MODES.map((item) => {
         const Icon = icons[item.id];
         const selected = mode === item.id;
         return (

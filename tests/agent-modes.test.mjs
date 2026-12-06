@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AGENT_MODES, agentModeContext, agentModeStorageKey, parseAgentMode } from "../lib/agent-modes.ts";
+import { AGENT_MODES, AVAILABLE_AGENT_MODES, agentModeContext, agentModeStorageKey, parseAgentMode } from "../lib/agent-modes.ts";
 
 test("three modes have distinct operational instructions and bilingual labels", () => {
   assert.deepEqual(AGENT_MODES.map((mode) => mode.id), ["chat", "coder", "research"]);
@@ -50,4 +50,10 @@ test("Coder mode is fail-closed while the shell sandbox is disabled", () => {
   const source = readFileSync(new URL("../agent/lib/session-mode.ts", import.meta.url), "utf8");
   assert.match(source, /CODER_SANDBOX_ENABLED = false/);
   assert.match(source, /mode === "coder" && !CODER_SANDBOX_ENABLED \? "chat" : mode/);
+});
+
+
+test("Coder remains parseable for legacy records but is not offered to new sessions", () => {
+  assert.deepEqual(AVAILABLE_AGENT_MODES.map((mode) => mode.id), ["chat", "research"]);
+  assert.equal(parseAgentMode("coder"), "coder");
 });

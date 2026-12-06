@@ -312,7 +312,7 @@ function ChatSession({ account, sessionId, resume, ownerProof, sessionless, prep
   const [splitPercent, setSplitPercent] = useState(44);
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const [editingMessageId, setEditingMessageId] = useState<string>();
-  const [agentMode, setAgentMode] = useState<AgentMode>(initialMode);
+  const [agentMode, setAgentMode] = useState<AgentMode>(initialMode === "coder" ? "chat" : initialMode);
   const [modeLoadedFor, setModeLoadedFor] = useState<string>();
   const navigate = useSafeNavigate();
 
@@ -355,7 +355,7 @@ function ChatSession({ account, sessionId, resume, ownerProof, sessionless, prep
     const key = agentModeStorageKey(account.kind, account.id, sessionId);
     try {
       const stored = window.localStorage.getItem(key);
-      setAgentMode(stored === null && !resume ? initialMode : parseAgentMode(stored));
+      setAgentMode(stored === "coder" ? "chat" : stored === null && !resume ? (initialMode === "coder" ? "chat" : initialMode) : parseAgentMode(stored));
     } catch { setAgentMode(resume ? "chat" : initialMode); }
     setModeLoadedFor(sessionId);
   }, [account.id, account.kind, initialMode, resume, sessionId]);

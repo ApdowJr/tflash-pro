@@ -72,6 +72,9 @@ export const AGENT_MODES: readonly {
   },
 ] as const;
 
+/** Modes currently exposed in the UI; Coder remains parseable for legacy data only. */
+export const AVAILABLE_AGENT_MODES = AGENT_MODES.filter((item) => item.id !== "coder");
+
 export function parseAgentMode(value: unknown): AgentMode {
   return value === "coder" || value === "research" || value === "chat" ? value : "chat";
 }
