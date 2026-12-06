@@ -97,7 +97,12 @@ const vercelSession: AuthFn<Request> = async (request) => {
     authenticator: "better-auth:vercel",
     principalId: principal.id,
     principalType: "user",
-    attributes: { email: principal.email, name: principal.name, ...requestAttributes(request) },
+    attributes: {
+      email: principal.email,
+      name: principal.name,
+      ...(principal.authUserId ? { tflashD1OwnerId: principal.authUserId } : {}),
+      ...requestAttributes(request),
+    },
   };
 };
 
