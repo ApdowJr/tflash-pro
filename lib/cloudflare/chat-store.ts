@@ -85,9 +85,9 @@ export async function d1SoftDeleteChat(db: PermissionD1Database, owner: D1Permis
   return (result.meta?.changes ?? 0) === 1;
 }
 /**
- * Sequence allocation and insertion are one SQL statement. Concurrent inserts
- * can collide on the unique (session_id, sequence) constraint; the caller must
- * retry the entire append with a new statement, never silently drop/reorder.
+ * Sequence allocation and insertion are one SQL statement. If concurrent
+ * writers collide on (session_id, sequence), retry the atomic insert a bounded
+ * number of times; never silently drop or reorder a message.
  */
 export async function d1AppendMessage(
   db: PermissionD1Database, owner: D1PermissionOwner,
