@@ -1,6 +1,8 @@
 import { homepageOrigin } from "@/lib/permission-scope";
+
 export type D1PermissionOwner = { id: string; sessionId: string };
-export type D1WebGrant = { origin: string; expiresAt: string; revision: number };
+/** UUID revisions deliberately match the existing permission API contract. */
+export type D1WebGrant = { origin: string; expiresAt: string; revision: string };
 export interface PermissionD1Result<T = Record<string, unknown>> { results?: T[]; success?: boolean; meta?: { changes?: number } }
 export interface PermissionD1Statement {
   bind(...values: unknown[]): PermissionD1Statement;
@@ -13,6 +15,7 @@ export interface PermissionD1Database {
   batch<T = unknown>(statements: PermissionD1Statement[]): Promise<PermissionD1Result<T>[]>;
 }
 const MAX_GRANTS = 1_000, MAX_DECISIONS = 2_000, MAX_CALL_ID = 200, GRANT_TTL_MS = 3_600_000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function fail(): never { throw new Error("Permission storage unavailable."); }
 function assertOwner(o: D1PermissionOwner) {
   if (!o || typeof o.id !== "string" || o.id.length < 1 || o.id.length > 512 ||
@@ -20,31 +23,41 @@ function assertOwner(o: D1PermissionOwner) {
     throw new TypeError("Invalid permission owner.");
 }
 function validCall(id: unknown): id is string { return typeof id === "string" && id.length > 0 && id.length <= MAX_CALL_ID; }
+function validRevision(value: unknown): value is string { return typeof value === "string" && UUID_RE.test(value); }
 
-export async function d1PermissionEpoch(db: PermissionD1Database, owner: D1PermissionOwner): Promise<number> {
+/** Read/create the session epoch using the same opaque UUID contract as Supabase. */
+export async function d1PermissionEpoch(db: PermissionD1Database, owner: D1PermissionOwner): Promise<string> {
   assertOwner(owner);
   await db.prepare(`INSERT INTO tflash_permission_epochs(owner_id,session_id,revision)
-    SELECT ?, ?, 1 WHERE EXISTS (SELECT 1 FROM tflash_chats WHERE owner_id=? AND session_id=? AND deleted_at IS NULL)
-    ON CONFLICT(owner_id,session_id) DO NOTHING`).bind(owner.id,owner.sessionId,owner.id,owner.sessionId).run();
+    SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM tflash_chats WHERE owner_id=? AND session_id=? AND deleted_at IS NULL)
+    ON CONFLICT(owner_id,session_id) DO NOTHING`).bind(owner.id,owner.sessionId,crypto.randomUUID(),owner.id,owner.sessionId).run();
   const row = await db.prepare("SELECT revision FROM tflash_permission_epochs WHERE owner_id=? AND session_id=?")
-    .bind(owner.id,owner.sessionId).first<{revision:number}>();
-  if (!row || !Number.isSafeInteger(row.revision) || row.revision < 1) fail();
+    .bind(owner.id,owner.sessionId).first<{revision:string}>();
+  if (!row || !validRevision(row.revision)) fail();
   return row.revision;
 }
+
+/** Invalidate every old decision and grant snapshot with one epoch change. */
 export async function d1RevokeAllWeb(db: PermissionD1Database, owner: D1PermissionOwner): Promise<void> {
   assertOwner(owner);
+  await d1PermissionEpoch(db, owner);
   const r = await db.batch([
-    db.prepare("UPDATE tflash_permission_epochs SET revision=revision+1 WHERE owner_id=? AND session_id=?").bind(owner.id,owner.sessionId),
-    db.prepare("UPDATE tflash_permission_grants SET expires_at=0, revision=revision+1 WHERE owner_id=? AND session_id=?").bind(owner.id,owner.sessionId),
+    db.prepare("UPDATE tflash_permission_epochs SET revision=? WHERE owner_id=? AND session_id=?")
+      .bind(crypto.randomUUID(),owner.id,owner.sessionId),
+    db.prepare("UPDATE tflash_permission_grants SET expires_at=0 WHERE owner_id=? AND session_id=?")
+      .bind(owner.id,owner.sessionId),
   ]);
   if (r.some(x=>x.success===false)) fail();
 }
 export async function d1ListWebGrants(db: PermissionD1Database, owner: D1PermissionOwner): Promise<D1WebGrant[]> {
   assertOwner(owner);
   const r=await db.prepare("SELECT origin,expires_at,revision FROM tflash_permission_grants WHERE owner_id=? AND session_id=? ORDER BY origin LIMIT ?")
-    .bind(owner.id,owner.sessionId,MAX_GRANTS+1).all<{origin:string;expires_at:number;revision:number}>();
+    .bind(owner.id,owner.sessionId,MAX_GRANTS+1).all<{origin:string;expires_at:number;revision:string}>();
   if(r.success===false || !Array.isArray(r.results) || r.results.length>MAX_GRANTS) fail();
-  return r.results.map(x=>({origin:x.origin,expiresAt:new Date(x.expires_at).toISOString(),revision:x.revision}));
+  return r.results.map(x=>{
+    if(typeof x.origin!=="string" || !Number.isFinite(x.expires_at) || !validRevision(x.revision)) fail();
+    return {origin:x.origin,expiresAt:new Date(x.expires_at).toISOString(),revision:x.revision};
+  });
 }
 export async function d1HasWebGrant(db: PermissionD1Database, owner: D1PermissionOwner, url: unknown): Promise<boolean> {
   assertOwner(owner); const origin=homepageOrigin(url); if(!origin)return false;
@@ -86,16 +99,17 @@ export async function d1ConsumeWebDecision(db: PermissionD1Database, owner: D1Pe
     .bind(owner.id,owner.sessionId,callId,origin,Date.now()).run();
   if(r.success===false)fail();return (r.meta?.changes??0)===1;
 }
-export async function d1ChangeWebGrant(db: PermissionD1Database, owner: D1PermissionOwner, originInput: string, revision: number|null, epoch: number, revoke: boolean): Promise<boolean> {
+export async function d1ChangeWebGrant(db: PermissionD1Database, owner: D1PermissionOwner, originInput: string, revision: string|null, epoch: string, revoke: boolean): Promise<boolean> {
   assertOwner(owner);const origin=homepageOrigin(originInput);
-  if(!origin||origin!==originInput||!Number.isSafeInteger(epoch)||epoch<1||
-    (revision!==null&&(!Number.isSafeInteger(revision)||revision<1))||(revoke&&revision===null))return false;
+  if(!origin||origin!==originInput||!validRevision(epoch)||
+    (revision!==null&&!validRevision(revision))||(revoke&&revision===null))return false;
   const expires=revoke?0:Date.now()+GRANT_TTL_MS;
+  const nextRevision=crypto.randomUUID();
   const q=revision===null
     ? db.prepare(`INSERT INTO tflash_permission_grants(owner_id,session_id,origin,expires_at,revision)
-      SELECT ?,?,?,?,1 FROM tflash_permission_epochs WHERE owner_id=? AND session_id=? AND revision=?
-      ON CONFLICT(owner_id,session_id,origin) DO NOTHING`).bind(owner.id,owner.sessionId,origin,expires,owner.id,owner.sessionId,epoch)
-    : db.prepare(`UPDATE tflash_permission_grants SET expires_at=?,revision=revision+1 WHERE owner_id=? AND session_id=? AND origin=? AND revision=?
-      AND EXISTS(SELECT 1 FROM tflash_permission_epochs WHERE owner_id=? AND session_id=? AND revision=?)`).bind(expires,owner.id,owner.sessionId,origin,revision,owner.id,owner.sessionId,epoch);
+      SELECT ?,?,?,?,? FROM tflash_permission_epochs WHERE owner_id=? AND session_id=? AND revision=?
+      ON CONFLICT(owner_id,session_id,origin) DO NOTHING`).bind(owner.id,owner.sessionId,origin,expires,nextRevision,owner.id,owner.sessionId,epoch)
+    : db.prepare(`UPDATE tflash_permission_grants SET expires_at=?,revision=? WHERE owner_id=? AND session_id=? AND origin=? AND revision=?
+      AND EXISTS(SELECT 1 FROM tflash_permission_epochs WHERE owner_id=? AND session_id=? AND revision=?)`).bind(expires,nextRevision,owner.id,owner.sessionId,origin,revision,owner.id,owner.sessionId,epoch);
   const r=await q.run();if(r.success===false)fail();return (r.meta?.changes??0)===1;
 }
