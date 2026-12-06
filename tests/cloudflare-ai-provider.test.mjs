@@ -20,7 +20,7 @@ test("Workers AI resolves from the request-scoped Cloudflare binding", () => {
   assert.match(runtime, /import \{ getCloudflareContext \} from "@opennextjs\/cloudflare"/);
   assert.match(runtime, /getCloudflareContext\(\)/);
   assert.match(runtime, /createAI\(\{ binding \}\)/);
-  assert.match(runtime, /ai\(selection\.modelId\)/);
+  assert.match(runtime, /ai\.languageModel\(selection\.modelId\)/);
 });
 
 test("the supported Cloudflare AI SDK dependencies are pinned", () => {
