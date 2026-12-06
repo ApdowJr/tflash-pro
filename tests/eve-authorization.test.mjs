@@ -10,6 +10,7 @@ registerHooks({
     if (specifier === "eve/channels/auth") return { url: "data:text/javascript,export class ForbiddenError extends Error { constructor(options) { super(options.message); } }", shortCircuit: true };
     if (specifier === "@/lib/auth-vercel") return { url: "data:text/javascript,export async function vercelPrincipal(headers) { return globalThis.__tflashVercelPrincipal(headers); }", shortCircuit: true };
     if (specifier === "@/lib/supabase/request") return { url: "data:text/javascript,export function requestSupabase(request) { return globalThis.__tflashRequestSupabase(request); }", shortCircuit: true };
+    if (specifier === "@/lib/cloudflare/auth") return { url: "data:text/javascript,export function createRequestAuth() { return {}; }", shortCircuit: true };
     if (specifier.startsWith("@/")) return { url: new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href, shortCircuit: true };
     if ((context.parentURL?.includes("/lib/providers/") || context.parentURL?.includes("/lib/integrations/")) && /^\.\//.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
     return nextResolve(specifier, context);
