@@ -99,12 +99,26 @@ export async function d1AppendMessage(
   const partsJson = parseParts(input.parts);
   const id = crypto.randomUUID();
   const createdAt = Date.now();
-  const result = await db.prepare(`INSERT INTO tflash_messages(id,session_id,owner_id,sequence,role,content,parts_json,created_at)
-    SELECT ?,c.session_id,c.owner_id,COALESCE((SELECT MAX(sequence)+1 FROM tflash_messages WHERE session_id=c.session_id),0),?,?,?,?
-    FROM tflash_chats c WHERE c.session_id=? AND c.owner_id=? AND c.deleted_at IS NULL`)
-    .bind(id, input.role, input.content, partsJson, createdAt, owner.sessionId, owner.id).run();
-  if (result.success === false) fail();
-  if ((result.meta?.changes ?? 0) !== 1) throw new Error("Conversation not available.");
+  // A concurrent append can calculate the same next sequence. The unique
+  // constraint rejects one writer; retry the same atomic INSERT so it observes
+  // the committed MAX(sequence) rather than dropping or reordering the message.
+  let inserted = false;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const result = await db.prepare(`INSERT INTO tflash_messages(id,session_id,owner_id,sequence,role,content,parts_json,created_at)
+      SELECT ?,c.session_id,c.owner_id,COALESCE((SELECT MAX(sequence)+1 FROM tflash_messages WHERE session_id=c.session_id),0),?,?,?,?
+      FROM tflash_chats c WHERE c.session_id=? AND c.owner_id=? AND c.deleted_at IS NULL`)
+      .bind(id, input.role, input.content, partsJson, createdAt, owner.sessionId, owner.id).run();
+    if (result.success === false) fail();
+    if ((result.meta?.changes ?? 0) === 1) {
+      inserted = true;
+      break;
+    }
+    const chat = await db.prepare(`SELECT session_id FROM tflash_chats
+      WHERE session_id=? AND owner_id=? AND deleted_at IS NULL LIMIT 1`)
+      .bind(owner.sessionId, owner.id).first<{ session_id: string }>();
+    if (!chat) throw new Error("Conversation not available.");
+  }
+  if (!inserted) throw new Error("Concurrent message append could not be serialized; retry the request.");
   const row = await db.prepare(`SELECT id,sequence,role,content,parts_json,created_at FROM tflash_messages
     WHERE id=? AND owner_id=? AND session_id=? LIMIT 1`)
     .bind(id, owner.id, owner.sessionId).first<MessageRow>();
