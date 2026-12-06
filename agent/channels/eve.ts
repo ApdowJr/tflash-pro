@@ -4,6 +4,7 @@ import { eveChannel } from "eve/channels/eve";
 import { ForbiddenError, type AuthFn } from "eve/channels/auth";
 import { requestSupabase } from "@/lib/supabase/request";
 import { vercelPrincipal } from "@/lib/auth-vercel";
+import { createRequestAuth } from "@/lib/cloudflare/auth";
 import {
   CREATE_PROOF_HEADER,
   OWNER_PROOF_HEADER,
@@ -84,7 +85,7 @@ const supabaseSession: AuthFn<Request> = async (request) => {
 
 /** Vercel accounts keep their signed chat index locally, not in Supabase RLS. */
 const vercelSession: AuthFn<Request> = async (request) => {
-  const principal = await vercelPrincipal(request.headers);
+  const principal = await vercelPrincipal(request.headers, createRequestAuth());
   if (!principal) return null;
   const path = sessionPath(request);
   if (path && "create" in path) {
