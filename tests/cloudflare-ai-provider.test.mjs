@@ -9,21 +9,23 @@ const [catalog, runtime, packageJson] = await Promise.all([
 ]);
 
 test("Cloudflare Workers AI is the default, keyless model provider", () => {
-  assert.match(catalog, /DEFAULT_PROVIDER_ID = "cloudflare-ai"/);
-  assert.match(catalog, /id: "cloudflare-ai"[\\s\\S]*?requiresKey: false/);
-  assert.match(catalog, /defaultModel: "@cf\\/zai-org\\/glm-4\\.7-flash"/);
-  assert.match(catalog, /m\\("@cf\\/zai-org\\/glm-4\\.7-flash", "GLM 4\\.7 Flash", 131_072, \\{ inputPrice: 0\\.0605, outputPrice: 0\\.4 \\}\\)/);
-  assert.match(catalog, /10,000 free neurons per day/);
+  assert.ok(catalog.includes('DEFAULT_PROVIDER_ID = "cloudflare-ai"'));
+  assert.ok(catalog.includes('id: "cloudflare-ai"'));
+  assert.ok(catalog.includes("requiresKey: false"));
+  assert.ok(catalog.includes('defaultModel: "@cf/zai-org/glm-4.7-flash"'));
+  assert.ok(catalog.includes('m("@cf/zai-org/glm-4.7-flash", "GLM 4.7 Flash", 131_072, { inputPrice: 0.0605, outputPrice: 0.4 })'));
+  assert.ok(catalog.includes("10,000 free neurons per day"));
 });
 
 test("Workers AI uses Cloudflare OpenAI-compatible API from Eve runtime", () => {
-  assert.match(runtime, /CLOUDFLARE_ACCOUNT_ID/);
-  assert.match(runtime, /CLOUDFLARE_API_TOKEN/);
-  assert.match(runtime, /api\\.cloudflare\\.com\\/client\\/v4\\/accounts/);
-  assert.match(runtime, /createOpenAICompatible/);
-  assert.match(runtime, /redirect: "error"/);
-  assert.match(runtime, /Cloudflare Workers AI credentials are not configured/);
-  assert.doesNotMatch(runtime, /getCloudflareContext|agents\\/models\\/ai-sdk/);
+  assert.ok(runtime.includes("CLOUDFLARE_ACCOUNT_ID"));
+  assert.ok(runtime.includes("CLOUDFLARE_API_TOKEN"));
+  assert.ok(runtime.includes("https://api.cloudflare.com/client/v4/accounts/"));
+  assert.ok(runtime.includes("createOpenAICompatible"));
+  assert.ok(runtime.includes('redirect: "error"'));
+  assert.ok(runtime.includes("Cloudflare Workers AI credentials are not configured."));
+  assert.ok(!runtime.includes("getCloudflareContext"));
+  assert.ok(!runtime.includes("agents/models/ai-sdk"));
 });
 
 test("the supported Cloudflare AI SDK dependencies are pinned", () => {
