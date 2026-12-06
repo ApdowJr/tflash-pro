@@ -28,10 +28,9 @@ function accountCookie(headers: Headers, name: string): string | undefined {
 }
 
 /**
- * Better Auth is configured without a database, so its generated user.id can
- * change after another login. Use the immutable Vercel account ID from its
- * authenticated, encrypted account cookie instead; bind it to the verified
- * Better Auth session before using it as an app principal.
+ * Preserve the existing account-scoped principal used by signed chat proofs,
+ * while returning the persistent D1 Better Auth user ID separately for
+ * owner-scoped foreign keys. Both identities are bound to the verified session.
  */
 export async function vercelPrincipal(requestHeaders: Headers, authInstance: typeof auth = auth): Promise<AppPrincipal | null> {
   if (!authConfigured) return null;
