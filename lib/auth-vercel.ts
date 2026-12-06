@@ -6,6 +6,8 @@ import { auth, authConfigured } from "@/lib/auth";
 export type AppPrincipal = {
   readonly id: string;
   readonly kind: "supabase" | "vercel";
+  /** Stable Better Auth user row ID used for D1 foreign keys. */
+  readonly authUserId?: string;
   readonly email: string;
   readonly name: string;
   readonly image?: string;
@@ -48,6 +50,7 @@ export async function vercelPrincipal(requestHeaders: Headers, authInstance: typ
     return {
       id: `vercel:${stableId}`,
       kind: "vercel",
+      authUserId: session.user.id,
       email: session.user.email ?? "",
       name: session.user.name || session.user.email?.split("@")[0] || "Member",
       ...(session.user.image ? { image: session.user.image } : {}),

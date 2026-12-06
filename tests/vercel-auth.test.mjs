@@ -42,6 +42,8 @@ test("Vercel identities stay stable across stateless Better Auth logins", async 
   assert.ok(first?.id.startsWith("vercel:"));
   assert.equal(first.id, second?.id);
   assert.equal(first.kind, "vercel");
+  assert.equal(first.authUserId, "ephemeral-user-1");
+  assert.equal(second.authUserId, "ephemeral-user-2");
   assert.equal(first.email, "test@example.test");
 });
 
