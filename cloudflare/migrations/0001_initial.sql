@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS tflash_workspaces (
 CREATE TABLE IF NOT EXISTS tflash_permission_epochs (
   owner_id TEXT NOT NULL,
   session_id TEXT NOT NULL,
-  revision INTEGER NOT NULL DEFAULT 1 CHECK(revision > 0),
+  revision TEXT NOT NULL CHECK(length(revision) = 36),
   PRIMARY KEY(owner_id, session_id),
   FOREIGN KEY(session_id, owner_id) REFERENCES tflash_chats(session_id, owner_id) ON DELETE CASCADE
 );
@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS tflash_permission_grants (
   session_id TEXT NOT NULL,
   origin TEXT NOT NULL CHECK(length(origin) BETWEEN 1 AND 2048),
   expires_at INTEGER NOT NULL,
-  revision INTEGER NOT NULL DEFAULT 1 CHECK(revision > 0),
+  revision TEXT NOT NULL CHECK(length(revision) = 36),
   PRIMARY KEY(owner_id, session_id, origin),
   FOREIGN KEY(owner_id, session_id) REFERENCES tflash_permission_epochs(owner_id, session_id) ON DELETE CASCADE
 );
@@ -114,8 +114,8 @@ CREATE TABLE IF NOT EXISTS tflash_web_call_decisions (
   session_id TEXT NOT NULL,
   call_id TEXT NOT NULL CHECK(length(call_id) BETWEEN 1 AND 200),
   origin TEXT NOT NULL CHECK(length(origin) BETWEEN 1 AND 2048),
-  grant_revision INTEGER NOT NULL,
-  epoch_revision INTEGER NOT NULL,
+  grant_revision TEXT NOT NULL CHECK(length(grant_revision) = 36),
+  epoch_revision TEXT NOT NULL CHECK(length(epoch_revision) = 36),
   consumed INTEGER NOT NULL DEFAULT 0 CHECK(consumed IN (0, 1)),
   PRIMARY KEY(owner_id, session_id, call_id),
   FOREIGN KEY(owner_id, session_id) REFERENCES tflash_permission_epochs(owner_id, session_id) ON DELETE CASCADE
