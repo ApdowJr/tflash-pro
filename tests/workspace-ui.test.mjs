@@ -1026,7 +1026,7 @@ test("the composer shows the current model and opens the picker from it", async 
   assert.ok(chip.getAttribute("aria-label").includes(provider.name), "the chip should name the active provider");
   assert.ok(chip.textContent.includes(expected), "the chip should show the active model");
   assert.ok(chip.className.includes("tf-touch-target"), "the chip keeps the coarse-pointer 44px touch target");
-  await userEvent.click(chip);
+  fireEvent.click(chip);
   assert.equal(opened, 1, "clicking the chip opens the picker");
 });
 
