@@ -26,7 +26,7 @@ export async function resolveLanguageModel(selection: WireSelection, ownerId?: s
     // Eve runs outside the OpenNext Worker request; use Cloudflare's OpenAI-compatible API.
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
     const apiKey = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
-    if (!/^[a-f0-9]{32}$/i.test(accountId) || !apiKey || apiKey.length > 4096 || /[\\r\\n]/.test(apiKey)) {
+    if (!/^[a-f0-9]{32}$/i.test(accountId) || !apiKey || apiKey.length > 4096 || /[\r\n]/.test(apiKey)) {
       throw new Error("Cloudflare Workers AI credentials are not configured.");
     }
     const model = createOpenAICompatible({
