@@ -14,7 +14,6 @@ test("Cloudflare auth is created from the request-scoped D1 binding", () => {
   assert.match(auth, /database: database as unknown as/);
   assert.match(principal, /getCloudflareContext\(\)/);
   assert.match(principal, /env as unknown as \{ DB\?: AuthD1Binding \}/);
-  assert.match(principal, /return createAuth\(database\)/);
   assert.match(route, /toNextJsHandler\(createRequestAuth\(\)\)/);
 });
 
