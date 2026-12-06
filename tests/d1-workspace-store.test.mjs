@@ -16,3 +16,10 @@ test("workspace input and stored JSON must be bounded objects", () => {
   assert.match(source, /JSON\.parse\(row\.workspace_json\)/);
   assert.match(source, /Workspace storage is invalid/);
 });
+
+test("workspace writes use revision-checked UPDATE or insert-only CAS", () => {
+  assert.match(source, /writeOwnedWorkspaceIfUnchanged/);
+  assert.match(source, /ON CONFLICT\(owner_id\) DO NOTHING/);
+  assert.match(source, /WHERE owner_id=\? AND updated_at=\?/);
+  assert.match(source, /result\.meta\?\.changes/);
+});

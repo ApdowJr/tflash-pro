@@ -79,3 +79,29 @@ export async function writeOwnedWorkspace(
   if (result.success === false) throw new Error("Workspace storage unavailable.");
   return updatedAt;
 }
+
+/**
+ * Compare-and-set workspace write. A null expected revision creates only;
+ * a numeric revision updates only the exact row version supplied by the client.
+ */
+export async function writeOwnedWorkspaceIfUnchanged(
+  db: WorkspaceD1Database,
+  ownerId: string,
+  workspace: unknown,
+  expectedUpdatedAt: number | null,
+): Promise<number | null> {
+  assertOwner(ownerId);
+  if (expectedUpdatedAt !== null && (!Number.isSafeInteger(expectedUpdatedAt) || expectedUpdatedAt < 0)) {
+    throw new TypeError("Invalid workspace revision.");
+  }
+  const serialized = serializeWorkspace(workspace);
+  const updatedAt = Math.max(Date.now(), (expectedUpdatedAt ?? 0) + 1);
+  const statement = expectedUpdatedAt === null
+    ? db.prepare(`INSERT INTO tflash_workspaces (owner_id, workspace_json, updated_at)
+        VALUES (?, ?, ?) ON CONFLICT(owner_id) DO NOTHING`).bind(ownerId, serialized, updatedAt)
+    : db.prepare(`UPDATE tflash_workspaces SET workspace_json=?,updated_at=?
+        WHERE owner_id=? AND updated_at=?`).bind(serialized, updatedAt, ownerId, expectedUpdatedAt);
+  const result = await statement.run();
+  if (result.success === false) throw new Error("Workspace storage unavailable.");
+  return (result.meta?.changes ?? 0) === 1 ? updatedAt : null;
+}
