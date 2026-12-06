@@ -16,17 +16,19 @@ test("Cloudflare Workers AI is the default, keyless model provider", () => {
   assert.match(catalog, /10,000 free neurons per day/);
 });
 
-test("Workers AI resolves from the request-scoped Cloudflare binding", () => {
-  assert.match(runtime, /import \{ createAI \} from "agents\/models\/ai-sdk"/);
-  assert.match(runtime, /import \{ getCloudflareContext \} from "@opennextjs\/cloudflare"/);
-  assert.match(runtime, /getCloudflareContext\(\)/);
-  assert.match(runtime, /createAI\(\{ binding \}\)/);
-  assert.match(runtime, /ai\.languageModel\(selection\.modelId\)/);
+test("Workers AI uses Cloudflare OpenAI-compatible API from Eve runtime", () => {
+  assert.match(runtime, /CLOUDFLARE_ACCOUNT_ID/);
+  assert.match(runtime, /CLOUDFLARE_API_TOKEN/);
+  assert.match(runtime, /api.cloudflare.com\\/client\\/v4\\/accounts/);
+  assert.match(runtime, /createOpenAICompatible/);
+  assert.match(runtime, /redirect: "error"/);
+  assert.match(runtime, /Cloudflare Workers AI credentials are not configured/);
+  assert.doesNotMatch(runtime, /getCloudflareContext|agents\\/models\\/ai-sdk/);
 });
 
 test("the supported Cloudflare AI SDK dependencies are pinned", () => {
   const pkg = JSON.parse(packageJson);
-  assert.equal(pkg.dependencies.agents, "0.35.0");
-  assert.equal(pkg.dependencies["@ai-sdk/provider"], "4.0.40");
+  assert.equal(pkg.dependencies.agents, undefined);
+  assert.equal(pkg.dependencies["@ai-sdk/provider"], undefined);
   assert.equal(pkg.dependencies.ai, "7.0.165");
 });

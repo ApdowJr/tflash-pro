@@ -6,8 +6,6 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { createAI } from "agents/models/ai-sdk";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { LanguageModel } from "ai";
 import { getProvider } from "./catalog";
 import { resolveCredential } from "./credentials";
@@ -25,13 +23,20 @@ export async function resolveLanguageModel(selection: WireSelection, ownerId?: s
   }
 
   if (provider.kind === "cloudflare-ai") {
-    // Cloudflare bindings are request-scoped in OpenNext; never capture env at module load.
-    const { env } = getCloudflareContext();
-    const binding = (env as unknown as {
-      AI: Parameters<typeof createAI>[0]["binding"];
-    }).AI;
-    const ai = createAI({ binding });
-    return { model: ai.languageModel(selection.modelId), contextWindow: selection.contextWindow };
+    // Eve runs outside the OpenNext Worker request; use Cloudflare's OpenAI-compatible API.
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
+    const apiKey = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
+    if (!/^[a-f0-9]{32}$/i.test(accountId) || !apiKey || apiKey.length > 4096 || /[\\r\\n]/.test(apiKey)) {
+      throw new Error("Cloudflare Workers AI credentials are not configured.");
+    }
+    const model = createOpenAICompatible({
+      name: "cloudflare-workers-ai",
+      baseURL: "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1",
+      apiKey,
+      includeUsage: true,
+      fetch: (input, init) => fetch(input, { ...init, redirect: "error" }),
+    })(selection.modelId);
+    return { model, contextWindow: selection.contextWindow };
   }
 
   const credential = await resolveCredential(provider, selection.token, ownerId);
