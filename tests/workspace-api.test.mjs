@@ -7,6 +7,7 @@ registerHooks({
     if (specifier === "server-only") return { url: "data:text/javascript,export {}", shortCircuit: true };
     if (specifier === "@/lib/identity") return { url: "data:text/javascript,export async function currentPrincipal() { return globalThis.__tflashWorkspacePrincipal(); }", shortCircuit: true };
     if (specifier === "@/lib/supabase/server") return { url: "data:text/javascript,export async function serverSupabase() { return globalThis.__tflashWorkspaceSupabase(); }", shortCircuit: true };
+    if (specifier === "@/lib/cloudflare/auth") return { url: "data:text/javascript,export function getRequestD1Database() { return globalThis.__tflashWorkspaceD1(); }", shortCircuit: true };
     if (specifier.startsWith("@/")) return { url: new URL("../" + specifier.slice(2) + ".ts", import.meta.url).href, shortCircuit: true };
     return nextResolve(specifier, context);
   },
@@ -17,6 +18,40 @@ const expectedUserHeader = "x-tflash-expected-user-id";
 let principal = null;
 const rows = new Map();
 let failDatabase = false;
+const d1Rows = new Map();
+let failD1 = false;
+const d1 = {
+  prepare(sql) {
+    let values = [];
+    return {
+      bind(...args) { values = args; return this; },
+      async first() {
+        if (failD1) throw new Error("D1 unavailable");
+        if (!sql.includes("SELECT owner_id, workspace_json, updated_at")) throw new Error("Unexpected D1 query");
+        const row = d1Rows.get(values[0]);
+        return row ? structuredClone(row) : null;
+      },
+      async run() {
+        if (failD1) throw new Error("D1 unavailable");
+        if (sql.includes("INSERT INTO tflash_workspaces")) {
+          const [owner_id, workspace_json, updated_at] = values;
+          if (d1Rows.has(owner_id)) return { success: true, meta: { changes: 0 } };
+          d1Rows.set(owner_id, { owner_id, workspace_json, updated_at });
+          return { success: true, meta: { changes: 1 } };
+        }
+        if (sql.includes("UPDATE tflash_workspaces")) {
+          const [workspace_json, updated_at, owner_id, expected] = values;
+          const row = d1Rows.get(owner_id);
+          if (!row || row.updated_at !== expected) return { success: true, meta: { changes: 0 } };
+          d1Rows.set(owner_id, { ...row, workspace_json, updated_at });
+          return { success: true, meta: { changes: 1 } };
+        }
+        throw new Error("Unexpected D1 write");
+      },
+    };
+  },
+};
+globalThis.__tflashWorkspaceD1 = () => d1;
 globalThis.__tflashWorkspacePrincipal = () => principal;
 class Query {
   constructor() { this.filters = []; this.updateValues = null; }
@@ -54,7 +89,7 @@ const putRequest = (body, { expectedUserId = principal?.id, contentType = "appli
 };
 const putWorkspace = (workspace, expectedUpdatedAt = null, options) =>
   putRequest(JSON.stringify({ workspace, expectedUpdatedAt }), options);
-afterEach(() => { principal = null; rows.clear(); failDatabase = false; });
+afterEach(() => { principal = null; rows.clear(); d1Rows.clear(); failDatabase = false; failD1 = false; });
 
 test("workspace API requires a verified principal and keeps Vercel identities browser-local", async () => {
   assert.equal((await route.GET(getRequest(null))).status, 401);
@@ -256,4 +291,39 @@ test("workspace requests bind the login kind even when account ids happen to mat
   assert.equal((await route.GET(get)).status,409);
   assert.equal((await route.PUT(put)).status,409);
   assert.equal(rows.size,0);
+});
+
+test("Better Auth Vercel workspaces persist in owner-scoped D1 with compare-and-set", async () => {
+  principal = { id: "vercel:stable-account", kind: "vercel", authUserId: "better-auth-user-a" };
+  const initial = await route.GET(getRequest());
+  assert.equal(initial.status, 200);
+  assert.deepEqual(await initial.json(), { storage: "cloud", workspace: null, updatedAt: null });
+
+  const workspace = { ...emptyWorkspace(), memoryEnabled: true };
+  const created = await route.PUT(putWorkspace(workspace));
+  assert.equal(created.status, 200);
+  const firstRevision = (await created.json()).updatedAt;
+  assert.equal(d1Rows.has("better-auth-user-a"), true);
+  assert.equal(d1Rows.has("vercel:stable-account"), false);
+
+  const loaded = await route.GET(getRequest());
+  assert.equal(loaded.status, 200);
+  assert.deepEqual((await loaded.json()).workspace, workspace);
+
+  const changed = { ...workspace, maxSteps: 20 };
+  const updated = await route.PUT(putWorkspace(changed, firstRevision));
+  assert.equal(updated.status, 200);
+  const nextRevision = (await updated.json()).updatedAt;
+  assert.notEqual(nextRevision, firstRevision);
+  assert.equal((await route.PUT(putWorkspace(workspace, firstRevision))).status, 409);
+  assert.deepEqual(JSON.parse(d1Rows.get("better-auth-user-a").workspace_json), changed);
+
+  principal = { id: "vercel:other-account", kind: "vercel", authUserId: "better-auth-user-b" };
+  assert.deepEqual((await (await route.GET(getRequest())).json()).workspace, null);
+  assert.equal((await route.PUT(putWorkspace(workspace, nextRevision))).status, 409);
+  assert.equal(d1Rows.has("better-auth-user-b"), false);
+
+  failD1 = true;
+  assert.equal((await route.GET(getRequest())).status, 503);
+  assert.equal((await route.PUT(putWorkspace(workspace))).status, 503);
 });
