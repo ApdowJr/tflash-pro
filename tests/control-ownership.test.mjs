@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 registerHooks({resolve(specifier,context,next){
+  if(specifier==='server-only')return {url:'data:text/javascript,export {}',shortCircuit:true};
   if(specifier==='@/lib/identity')return {url:'data:text/javascript,export async function currentPrincipal(){return globalThis.__controlPrincipal}',shortCircuit:true};
   if(specifier==='@/lib/supabase/server')return {url:'data:text/javascript,export async function serverSupabase(){return globalThis.__controlSupabase()}',shortCircuit:true};
   if(specifier.startsWith('@/'))return {url:new URL(`../${specifier.slice(2)}.ts`,import.meta.url).href,shortCircuit:true};

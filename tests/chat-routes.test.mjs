@@ -461,16 +461,16 @@ test("creation preflight and index insert are bounded and report uncertainty by 
   currentUser='alice';currentKind='supabase';const original=AbortSignal.timeout;
   try {
     for(const stage of ['preflight','insert']){
-      let deadline,ready;const started=new Promise(resolve=>{ready=resolve;});let eveCalls=0;
+      let deadline,ready;const started=new Promise(resolve=>{ready=resolve;});let eveCalls=0,cleanupCalls=0;
       AbortSignal.timeout=()=>{deadline=new AbortController();return deadline.signal;};
       globalThis.__realSupabase={from(){return {
         select(){return {limit(){if(stage==='preflight'){ready();return new Promise(()=>{});}return Promise.resolve({error:null});}};},
         insert(){ready();return new Promise(()=>{});},
       };}};
-      globalThis.fetch=async()=>{eveCalls++;return Response.json({sessionId:'created'});};
+      globalThis.fetch=async(url)=>{if(String(url).endsWith("/eve/v1/session")){eveCalls++;return Response.json({sessionId:"created"});}cleanupCalls++;return Response.json({ok:true});};
       const result=POST(jsonRequest('https://app.test/api/chats','POST'));await started;deadline.abort();
       const response=await result;assert.equal(response.status,503);const body=await response.json();
-      assert.equal(body.creationNotStarted,stage==='preflight'?true:undefined);assert.equal(eveCalls,stage==='preflight'?0:1);
+      assert.equal(body.creationNotStarted,stage==='preflight'?true:undefined);assert.equal(eveCalls,stage==='preflight'?0:1);assert.equal(cleanupCalls,stage==='preflight'?0:1);
     }
   } finally {AbortSignal.timeout=original;}
 });
