@@ -23,10 +23,3 @@ test("workspace writes use revision-checked UPDATE or insert-only CAS", () => {
   assert.match(source, /WHERE owner_id=\? AND updated_at=\?/);
   assert.match(source, /result\.meta\?\.changes/);
 });
-
-test("D1 workspace CAS only admits an empty insert or an exact revision update", () => {
-  assert.match(source, /writeOwnedWorkspaceIfUnchanged/);
-  assert.match(source, /ON CONFLICT\(owner_id\) DO NOTHING/);
-  assert.match(source, /WHERE owner_id=\? AND updated_at=\?/);
-  assert.match(source, /result\.meta\?\.changes/);
-});
