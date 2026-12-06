@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS tflash_task_continuation_attempts (
   created_at INTEGER NOT NULL,
   reviewed_at INTEGER,
   review_note TEXT CHECK(review_note IS NULL OR length(review_note) BETWEEN 10 AND 1000),
-  review_revision INTEGER NOT NULL DEFAULT 1,
+  review_revision TEXT NOT NULL,
   hold_note TEXT CHECK(hold_note IS NULL OR length(hold_note) BETWEEN 10 AND 1000),
   hold_at INTEGER,
   PRIMARY KEY(owner_id, session_id, attempt_id),
