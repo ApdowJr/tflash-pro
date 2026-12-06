@@ -44,3 +44,14 @@ test("Coder workflow distinguishes sandbox evidence, remote writes and interrupt
   assert.match(coder, /report skipped or unavailable checks/);
   assert.match(coder, /do not promise unlimited or background execution/);
 });
+
+test("Coder mode fails closed while its shell sandbox is disabled", async () => {
+  const { sessionAgentMode } = await import("../agent/lib/session-mode.ts");
+  const context = (mode) => ({
+    session: { auth: { current: { attributes: { "tflash:mode": mode } } } },
+    memo: (_key, resolve) => Promise.resolve(resolve()),
+  });
+  assert.equal(await sessionAgentMode(context("coder")), "chat");
+  assert.equal(await sessionAgentMode(context("research")), "research");
+  assert.equal(await sessionAgentMode(context("chat")), "chat");
+});
