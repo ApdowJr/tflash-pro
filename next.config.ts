@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import { withEve } from "eve/next";
+
+// Make Wrangler-backed D1 and Workers AI bindings available during local
+// Next.js development. Production bindings are supplied by the Worker runtime.
+initOpenNextCloudflareForDev();
 
 /**
  * Security headers.
