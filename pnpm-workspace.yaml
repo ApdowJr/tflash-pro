@@ -3,6 +3,7 @@ minimumReleaseAge: 0
 minimumReleaseAgeStrict: true
 allowBuilds:
   esbuild: true
+  workerd: true
   sharp: false
   '@mongodb-js/zstd': false
   node-liblzma: false
