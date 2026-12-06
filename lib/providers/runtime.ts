@@ -6,6 +6,8 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { createAI } from "agents/models/ai-sdk";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { LanguageModel } from "ai";
 import { getProvider } from "./catalog";
 import { resolveCredential } from "./credentials";
@@ -20,6 +22,16 @@ export async function resolveLanguageModel(selection: WireSelection, ownerId?: s
   const provider = getProvider(selection.providerId);
   if (!provider || provider.kind === "gateway") {
     return { model: selection.modelId, contextWindow: selection.contextWindow };
+  }
+
+  if (provider.kind === "cloudflare-ai") {
+    // Cloudflare bindings are request-scoped in OpenNext; never capture env at module load.
+    const { env } = getCloudflareContext();
+    const binding = (env as unknown as {
+      AI: Parameters<typeof createAI>[0]["binding"];
+    }).AI;
+    const ai = createAI({ binding });
+    return { model: ai(selection.modelId), contextWindow: selection.contextWindow };
   }
 
   const credential = await resolveCredential(provider, selection.token, ownerId);

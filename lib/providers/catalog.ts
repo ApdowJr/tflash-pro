@@ -7,6 +7,7 @@
 
 export type ProviderKind =
   | "gateway"
+  | "cloudflare-ai"
   | "openai"
   | "anthropic"
   | "google"
@@ -55,7 +56,7 @@ export type ProviderInfo = {
   readonly group: "gateway" | "cloud" | "local";
 };
 
-export const DEFAULT_PROVIDER_ID = "gateway";
+export const DEFAULT_PROVIDER_ID = "cloudflare-ai";
 export const DEFAULT_GATEWAY_MODEL = "nvidia/nemotron-3.5-lightning-free";
 export const DEFAULT_CONTEXT_WINDOW = 128_000;
 
@@ -98,6 +99,26 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       m("deepseek/deepseek-chat", "DeepSeek V3", 64_000),
       m("mistralai/mistral-nemo", "Mistral Nemo", 128_000),
       m("qwen/qwen-2.5-72b-instruct", "Qwen 2.5 72B", 131_072),
+    ],
+  },
+  {
+    id: "cloudflare-ai",
+    name: "Cloudflare Workers AI",
+    tagline: "Free daily inference on Cloudflare Workers AI",
+    kind: "cloudflare-ai",
+    baseURL: "https://developers.cloudflare.com/workers-ai/",
+    modelsPath: null,
+    keyUrl: "https://developers.cloudflare.com/workers-ai/",
+    docsUrl: "https://developers.cloudflare.com/workers-ai/configuration/ai-sdk/",
+    defaultModel: "@cf/zai-org/glm-4.7-flash",
+    contextWindow: 128_000,
+    requiresKey: false,
+    accent: "#f38020",
+    short: "CF",
+    featured: true,
+    group: "cloud",
+    models: [
+      m("@cf/zai-org/glm-4.7-flash", "GLM 4.7 Flash", 128_000, { free: true }),
     ],
   },
   {
