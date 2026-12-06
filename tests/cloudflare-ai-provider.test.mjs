@@ -12,7 +12,8 @@ test("Cloudflare Workers AI is the default, keyless model provider", () => {
   assert.match(catalog, /DEFAULT_PROVIDER_ID = "cloudflare-ai"/);
   assert.match(catalog, /id: "cloudflare-ai"[\s\S]*?requiresKey: false/);
   assert.match(catalog, /defaultModel: "@cf\/zai-org\/glm-4\.7-flash"/);
-  assert.match(catalog, /m\("@cf\/zai-org\/glm-4\.7-flash"[\s\S]*?free: true/);
+  assert.match(catalog, /m\("@cf\/zai-org\/glm-4\.7-flash", "GLM 4\.7 Flash", 131_072, \{ inputPrice: 0\.0605, outputPrice: 0\.4 \}\)/);
+  assert.match(catalog, /10,000 free neurons per day/);
 });
 
 test("Workers AI resolves from the request-scoped Cloudflare binding", () => {
