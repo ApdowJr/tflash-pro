@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS tflash_chats (
   title TEXT CHECK(title IS NULL OR length(title) BETWEEN 1 AND 120),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  deleted_at INTEGER
+  deleted_at INTEGER,
+  UNIQUE(session_id, owner_id)
 );
 CREATE INDEX IF NOT EXISTS tflash_chats_owner_recent
   ON tflash_chats(owner_id, updated_at DESC)
@@ -68,14 +69,15 @@ CREATE INDEX IF NOT EXISTS tflash_chats_owner_recent
 
 CREATE TABLE IF NOT EXISTS tflash_messages (
   id TEXT PRIMARY KEY NOT NULL,
-  session_id TEXT NOT NULL REFERENCES tflash_chats(session_id) ON DELETE CASCADE,
-  owner_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
   sequence INTEGER NOT NULL CHECK(sequence >= 0),
   role TEXT NOT NULL CHECK(role IN ('user','assistant','system','tool')),
   content TEXT NOT NULL CHECK(length(content) <= 1000000),
   parts_json TEXT,
   created_at INTEGER NOT NULL,
-  UNIQUE(session_id, sequence)
+  UNIQUE(session_id, sequence),
+  FOREIGN KEY(session_id, owner_id) REFERENCES tflash_chats(session_id, owner_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS tflash_messages_session_sequence
   ON tflash_messages(session_id, sequence);
@@ -90,10 +92,11 @@ CREATE TABLE IF NOT EXISTS tflash_workspaces (
 -- Permission records are server-only. Every query must include owner_id and
 -- session_id; the application uses revision comparisons for race-safe changes.
 CREATE TABLE IF NOT EXISTS tflash_permission_epochs (
-  owner_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-  session_id TEXT NOT NULL REFERENCES tflash_chats(session_id) ON DELETE CASCADE,
+  owner_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
   revision INTEGER NOT NULL DEFAULT 1 CHECK(revision > 0),
-  PRIMARY KEY(owner_id, session_id)
+  PRIMARY KEY(owner_id, session_id),
+  FOREIGN KEY(session_id, owner_id) REFERENCES tflash_chats(session_id, owner_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS tflash_permission_grants (
