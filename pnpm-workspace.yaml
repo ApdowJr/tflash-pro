@@ -12,6 +12,9 @@ allowBuilds:
 # KaTeX has no patched 0.16 release; test its renderer integration on 0.19.
 # Remove a pin once upstream dependency ranges require the patched release.
 overrides:
+  'ws@>=8.0.0 <8.23.0': 8.23.0
+  'terser@>=5.0.0 <5.51.3': 5.51.3
+  'esbuild@>=0.27.3 <0.28.1': 0.28.1
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   'fast-xml-parser@>=5.0.0 <5.12.1': 5.12.1
   'undici@>=7.0.0 <7.30.1': 7.30.1
