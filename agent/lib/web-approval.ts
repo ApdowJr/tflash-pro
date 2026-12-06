@@ -21,8 +21,17 @@ export function permissionOwner(
       : current.authenticator === "better-auth:vercel"
         ? "vercel"
         : undefined;
+  const attributes = current.attributes as Record<string, unknown> | undefined;
+  const d1OwnerId = attributes?.tflashD1OwnerId;
+  const d1Backed = kind === "vercel" && typeof d1OwnerId === "string" &&
+    d1OwnerId.length > 0 && d1OwnerId.length <= 512;
   return kind && current.principalId && session.id
-    ? { kind, id: current.principalId, sessionId: session.id }
+    ? {
+        kind,
+        id: d1Backed ? d1OwnerId : current.principalId,
+        sessionId: session.id,
+        ...(d1Backed ? { storage: "d1" as const } : {}),
+      }
     : undefined;
 }
 export async function webApproval(
