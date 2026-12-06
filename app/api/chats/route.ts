@@ -5,7 +5,7 @@ import { currentPrincipal } from "@/lib/identity";
 import { serverSupabase } from "@/lib/supabase/server";
 import { HEADER_INTEGRATION_TOKENS } from "@/lib/integrations/wire";
 import { HEADER_PROVIDER, HEADER_MODEL, HEADER_CONTEXT, HEADER_TOKEN } from "@/lib/providers/selection";
-import { CREATE_PROOF_HEADER, signChatCreation, signChatOwnership, verifyChatOwnership } from "@/lib/security/chat-ownership";
+import { CREATE_PROOF_HEADER, OWNER_PROOF_HEADER, signChatCreation, signChatOwnership, verifyChatOwnership } from "@/lib/security/chat-ownership";
 import { internalEveHeaders, internalOrigin } from "@/lib/security/internal-origin";
 import { guardRateLimit } from "@/lib/security/rate-limits";
 import { waitWithAbort } from "@/lib/abortable";
@@ -47,9 +47,13 @@ async function handleGet(request: Request): Promise<Response> {
   if (principal.kind === "vercel" && principal.authUserId) {
     try {
       const chats = await d1ListChats(getRequestD1Database() as never, principal.authUserId, 100);
-      return Response.json({ chats: chats.filter((chat) => chat.title !== null).map((chat) => ({
+      const legacy = vercelHistoryEnabled() ? await listVercelHistory(principal.id) : [];
+      const merged = new Map(legacy.map((chat) => [chat.id, chat]));
+      for (const chat of chats) if (chat.title !== null) merged.set(chat.id, {
         id: chat.id, title: chat.title, updatedAt: chat.updatedAt, proof: signChatOwnership(principal.id, chat.id),
-      })), storage: "account" }, { headers: noStore });
+      });
+      const visible = [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)).slice(0, 100);
+      return Response.json({ chats: visible, storage: "account" }, { headers: noStore });
     } catch { return Response.json({ error: "Could not load conversations." }, { status: 503, headers: noStore }); }
   }
   if (principal.kind === "vercel") {
@@ -87,6 +91,7 @@ async function handlePost(request: Request): Promise<Response> {
   if (limited) return limited;
 
   let creationStarted = false;
+  let createdSessionId: string | null = null;
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]);
     signal.throwIfAborted();
@@ -133,6 +138,7 @@ async function handlePost(request: Request): Promise<Response> {
     if (typeof sessionId !== "string" || !/^[a-zA-Z0-9_-]{1,200}$/.test(sessionId)) {
       return Response.json({ error: "The conversation service returned an invalid response." }, { status: 502 });
     }
+    createdSessionId = sessionId;
     const ownerProof = signChatOwnership(principal.id, sessionId);
     if (principal.kind === "vercel" && d1 && principal.authUserId) {
       const created = await d1CreateChat(d1 as never, { id: principal.authUserId, sessionId }, null);
@@ -150,6 +156,12 @@ async function handlePost(request: Request): Promise<Response> {
     if (error) return chatStorageFailure(error);
     return Response.json({ sessionId }, { status: 201, headers: noStore });
   } catch (error) {
+    if (createdSessionId) {
+      try {
+        const headers = internalEveHeaders({ cookie: request.headers.get("cookie") ?? "", "content-type": "application/json", [OWNER_PROOF_HEADER]: signChatOwnership(principal.id, createdSessionId) });
+        await fetch(`${internalOrigin()}/eve/v1/session/${encodeURIComponent(createdSessionId)}/end`, { method: "POST", headers, body: "{}", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5_000) });
+      } catch { /* Best-effort cleanup; D1 remains the source of truth. */ }
+    }
     logger.error("session creation unavailable", { error });
     return Response.json({ error: "Conversation service is unavailable.", ...(!creationStarted ? { creationNotStarted: true } : {}) }, { status: 503, headers: noStore });
   }

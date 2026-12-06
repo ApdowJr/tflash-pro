@@ -1,5 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { currentPrincipal, type AppPrincipal } from "@/lib/identity";
+import { getRequestD1Database } from "@/lib/cloudflare/auth";
+import { d1GetChat } from "@/lib/cloudflare/chat-store";
 import { serverSupabase } from "@/lib/supabase/server";
 import { verifyChatOwnership } from "@/lib/security/chat-ownership";
 import { AppSettingsProvider } from "@/components/settings/app-settings";
@@ -18,6 +20,12 @@ export async function AuthenticatedAgentChat({ sessionId, sessionless, principal
     const next = sessionId ? `/s/${encodeURIComponent(sessionId)}` : "/";
     redirect(`/login?next=${encodeURIComponent(next)}`);
   }
+  if (sessionId && principal.kind === "vercel" && principal.authUserId) {
+    try {
+      const chat = await d1GetChat(getRequestD1Database() as never, { id: principal.authUserId, sessionId });
+      if (!chat) notFound();
+    } catch { notFound(); }
+  }
   if (sessionId && principal.kind === "supabase") {
     const supabase = await serverSupabase();
     const { data: chat } = await supabase.from("tflash_chats")
@@ -25,8 +33,8 @@ export async function AuthenticatedAgentChat({ sessionId, sessionless, principal
     // Never reveal whether another user's conversation exists.
     if (!chat || !verifyChatOwnership(principal.id, sessionId, chat.owner_proof)) notFound();
   }
-  // Vercel chat proofs live in account-scoped browser storage and are checked
-  // by Eve on every session route, including streams and controls.
+  // Vercel sessions are verified by the signed owner proof and, for D1-backed
+  // accounts, the persistent D1 chat index before the chat UI is rendered.
   return (
     <AppSettingsProvider key={`${principal.kind}:${principal.id}`} userId={principal.id} accountKind={principal.kind}>
       <AgentChat account={principal} initialMode={initialMode} sessionId={sessionId} sessionless={sessionless} />

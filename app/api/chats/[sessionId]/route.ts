@@ -37,7 +37,7 @@ async function handlePatch(request: Request, context: RouteContext): Promise<Res
   }
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 120) : "";
   if (!title) return Response.json({ error: "A title is required." }, { status: 400 });
-  if (owned.kind === "vercel" && owned.authUserId) {
+  if (owned.kind === "vercel" && owned.authUserId && !owned.legacy) {
     try {
       const db = getRequestD1Database() as never;
       const current = await d1GetChat(db, { id: owned.authUserId, sessionId });
@@ -80,12 +80,12 @@ async function handleDelete(request: Request, context: RouteContext): Promise<Re
   if (mismatchedAccount(request, owned)) return Response.json({ error: "Account changed. Reload to continue." }, { status: 409 });
 
   // Persist a non-revivable D1 tombstone before attempting to end the Eve session.
-  if (owned.kind === "vercel" && owned.authUserId) {
+  if (owned.kind === "vercel" && owned.authUserId && !owned.legacy) {
     try { if (!await d1SoftDeleteChat(getRequestD1Database() as never, { id: owned.authUserId, sessionId })) return Response.json({ error: "Conversation not available." }, { status: 404 }); }
     catch { return Response.json({ error: "Could not remove conversation." }, { status: 503 }); }
   }
   // Legacy Vercel history fallback for accounts not yet moved to D1.
-  if (owned.kind === "vercel" && !owned.authUserId && vercelHistoryEnabled()) {
+  if (owned.kind === "vercel" && (owned.legacy || !owned.authUserId) && vercelHistoryEnabled()) {
     try { if (!await removeVercelHistory(owned.userId, sessionId)) return Response.json({ error: "Conversation not available." }, { status: 404 }); }
     catch { return Response.json({ error: "Could not remove conversation." }, { status: 503 }); }
   }
