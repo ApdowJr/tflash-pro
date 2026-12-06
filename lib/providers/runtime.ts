@@ -31,7 +31,7 @@ export async function resolveLanguageModel(selection: WireSelection, ownerId?: s
       AI: Parameters<typeof createAI>[0]["binding"];
     }).AI;
     const ai = createAI({ binding });
-    return { model: ai(selection.modelId), contextWindow: selection.contextWindow };
+    return { model: ai.languageModel(selection.modelId), contextWindow: selection.contextWindow };
   }
 
   const credential = await resolveCredential(provider, selection.token, ownerId);
