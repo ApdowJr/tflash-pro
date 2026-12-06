@@ -2,6 +2,13 @@ import { betterAuth } from "better-auth";
 
 const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
 
+/** Structural D1 binding type keeps Worker-only globals out of Node test builds. */
+export type AuthD1Binding = {
+  prepare(query: string): unknown;
+  batch(statements: unknown[]): Promise<unknown>;
+  exec(query: string): Promise<unknown>;
+};
+
 /**
  * The three variables a real account system needs. Missing any of them used to
  * throw at import time, which took the whole deployment down with a 500 — the
@@ -102,7 +109,9 @@ if (!authConfigured && process.env.NODE_ENV === "production") {
   );
 }
 
-export const auth = betterAuth({
+export function createAuth(database?: AuthD1Binding) {
+  return betterAuth({
+  ...(database ? { database: database as unknown as NonNullable<Parameters<typeof betterAuth>[0]>["database"] } : {}),
   baseURL: {
     allowedHosts: getAllowedHosts(),
     protocol: process.env.NODE_ENV === "development" ? "auto" : "https",
@@ -119,4 +128,7 @@ export const auth = betterAuth({
     },
   },
   ...(vercelProvider ? { socialProviders: { vercel: vercelProvider } } : {}),
-});
+  });
+}
+
+export const auth = createAuth();

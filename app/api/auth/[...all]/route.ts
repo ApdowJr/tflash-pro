@@ -1,9 +1,9 @@
 import { toNextJsHandler } from "better-auth/next-js";
-import { auth, authConfigured, missingAuthEnv } from "@/lib/auth";
+import { authConfigured, missingAuthEnv } from "@/lib/auth";
+import { createRequestAuth } from "@/lib/cloudflare/auth";
 import { apiRoute } from "@/lib/http/api-route";
 import { createLogger } from "@/lib/observability/logger";
 
-const handler = toNextJsHandler(auth);
 const logger = createLogger("auth");
 
 /**
@@ -12,7 +12,7 @@ const logger = createLogger("auth");
  * and the UI shows the same explanation instead of a broken sign-in button.
  */
 function guarded(
-  method: (request: Request) => Promise<Response> | Response,
+  method: "GET" | "POST",
 ): (request: Request) => Promise<Response> {
   return async (request) => {
     // Clearing an old cookie should work even when Vercel sign-in has since
@@ -29,7 +29,8 @@ function guarded(
       );
     }
     try {
-      return await method(request);
+      const handler = toNextJsHandler(createRequestAuth());
+      return await handler[method](request);
     } catch (error) {
       // Misconfiguration should read like misconfiguration, not like a crash.
       logger.error("auth request failed", { error });
@@ -44,5 +45,5 @@ function guarded(
   };
 }
 
-export const GET = apiRoute("auth", guarded(handler.GET));
-export const POST = apiRoute("auth", guarded(handler.POST));
+export const GET = apiRoute("auth", guarded("GET"));
+export const POST = apiRoute("auth", guarded("POST"));

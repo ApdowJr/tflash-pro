@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { createRequestAuth } from "@/lib/cloudflare/auth";
 import { vercelPrincipal, type AppPrincipal } from "@/lib/auth-vercel";
 import { currentUser } from "@/lib/supabase/server";
 
@@ -13,5 +14,11 @@ export async function currentPrincipal(): Promise<AppPrincipal | null> {
       : user.email?.split("@")[0] || "Member";
     return { id: user.id, kind: "supabase", email: user.email ?? "", name };
   }
-  return vercelPrincipal(new Headers(await headers()));
+  try {
+    const requestHeaders = new Headers(await headers());
+    return vercelPrincipal(requestHeaders, createRequestAuth());
+  } catch {
+    // Missing Cloudflare bindings must never fall back to a process-local identity.
+    return null;
+  }
 }

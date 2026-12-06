@@ -31,12 +31,12 @@ function accountCookie(headers: Headers, name: string): string | undefined {
  * authenticated, encrypted account cookie instead; bind it to the verified
  * Better Auth session before using it as an app principal.
  */
-export async function vercelPrincipal(requestHeaders: Headers): Promise<AppPrincipal | null> {
+export async function vercelPrincipal(requestHeaders: Headers, authInstance: typeof auth = auth): Promise<AppPrincipal | null> {
   if (!authConfigured) return null;
   try {
-    const session = await auth.api.getSession({ headers: requestHeaders });
+    const session = await authInstance.api.getSession({ headers: requestHeaders });
     if (!session?.user?.id) return null;
-    const context = await auth.$context;
+    const context = await authInstance.$context;
     const cookie = accountCookie(requestHeaders, context.authCookies.accountData.name);
     if (!cookie || cookie.length > 32_000) return null;
     const account = await symmetricDecodeJWT<{ providerId?: unknown; accountId?: unknown; userId?: unknown }>(
