@@ -83,12 +83,6 @@ test("approval is bound to owner, session, tool call, tool name, scope, and exac
   const input = { url: "https://example.com/report", format: "markdown" };
   const call = { toolCallId: "call-1", toolName: "web_fetch", input };
 
-  const requested = await policy({ toolCall: call, messages: [] });
-  assert.equal(requested.type, "user-approval");
-
-  const messages = approvedMessages(call.toolCallId, call.toolName, input);
-  assert.equal(await policy({ toolCall: call, messages }), "approved");
-
   let executions = 0;
   const tools = guardChatTools({
     web_fetch: {
@@ -98,6 +92,17 @@ test("approval is bound to owner, session, tool call, tool name, scope, and exac
       },
     },
   }, sql, identity);
+
+  await assert.rejects(
+    tools.web_fetch.execute(input, { toolCallId: call.toolCallId }),
+    /missing, expired, revoked, or already used/,
+  );
+
+  const requested = await policy({ toolCall: call, messages: [] });
+  assert.equal(requested.type, "user-approval");
+
+  const messages = approvedMessages(call.toolCallId, call.toolName, input);
+  assert.equal(await policy({ toolCall: call, messages }), "approved");
 
   const result = await tools.web_fetch.execute(input, { toolCallId: call.toolCallId });
   assert.equal(result.ok, true);
