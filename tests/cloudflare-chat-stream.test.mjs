@@ -11,7 +11,8 @@ const [stream, worker, wrangler] = await Promise.all([
 test("Cloudflare deploy uses a custom OpenNext entry and keeps the generated fetch handler", () => {
   assert.match(wrangler, /"main":\s*"cloudflare\/worker\.ts"/);
   assert.match(worker, /import handler from "\.\.\/.open-next\/worker\.js"/);
-  assert.match(worker, /fetch\(request, env, ctx\)/);
+  assert.match(worker, /fetch\(request: Request, env: unknown, ctx: unknown\)/);
+  assert.match(worker, /handler\.fetch\(request, env as never, ctx as never\)/);
   assert.match(worker, /export \{ ChatStream \}/);
 });
 
