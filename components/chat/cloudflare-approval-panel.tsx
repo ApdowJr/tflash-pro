@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckIcon, ShieldAlertIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -54,16 +54,23 @@ export function CloudflareApprovalPanel({
   approvals,
   onRespond,
 }: CloudflareApprovalPanelProps) {
+  const pendingRef = useRef(new Set<string>());
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
 
   if (approvals.length === 0) return null;
 
   const respond = async (approvalId: string, approved: boolean) => {
-    if (pending.has(approvalId)) return;
+    if (pendingRef.current.has(approvalId)) return;
+    pendingRef.current.add(approvalId);
     setPending((current) => new Set(current).add(approvalId));
+    setFailed((current) => { const next = new Set(current); next.delete(approvalId); return next; });
     try {
       await onRespond(approvalId, approved);
+    } catch {
+      setFailed((current) => new Set(current).add(approvalId));
     } finally {
+      pendingRef.current.delete(approvalId);
       setPending((current) => {
         const next = new Set(current);
         next.delete(approvalId);
@@ -92,6 +99,7 @@ export function CloudflareApprovalPanel({
                 <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2 text-xs">{safePreview(approval.input)}</pre>
               </details>
             )}
+            {failed.has(approval.id) && <p className="text-xs text-destructive" role="alert">The response could not be sent. Please try again.</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" size="sm" variant="outline" disabled={isPending} onClick={() => void respond(approval.id, false)}>
                 <XIcon aria-hidden="true" /> Reject
