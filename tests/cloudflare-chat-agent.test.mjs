@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [agent, auth, worker, wrangler, workflow] = await Promise.all([
+const [agent, history, auth, worker, wrangler, workflow] = await Promise.all([
   readFile(new URL("../cloudflare/chat-agent.ts", import.meta.url), "utf8"),
+  readFile(new URL("../cloudflare/chat-history.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/agent-auth.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/worker.ts", import.meta.url), "utf8"),
   readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"),
@@ -18,11 +19,18 @@ test("Cloudflare chat agent persists verified identity outside client-writable s
   assert.match(agent, /SELECT owner_id,account_kind FROM tflash_chat_identity/);
 });
 
-test("chat agent uses the Workers AI binding and forwards cancellation", () => {
+test("chat agent uses the Workers AI binding, sanitizes history, and forwards cancellation", () => {
   assert.match(agent, /createAI\(\{ binding: this\.env\.AI \}\)/);
-  assert.match(agent, /convertToModelMessages\(this\.messages\)/);
+  assert.match(agent, /sanitizeChatHistory\(this\.messages\)/);
   assert.match(agent, /abortSignal: options\?\.abortSignal/);
   assert.match(agent, /toUIMessageStreamResponse\(\)/);
+});
+
+test("untrusted client history cannot inject system/developer roles or tool parts", () => {
+  assert.match(history, /message\.role !== "user" && message\.role !== "assistant"/);
+  assert.match(history, /part\.type === "text"/);
+  assert.match(history, /message\.role/);
+  assert.match(agent, /convertToModelMessages\(sanitizeChatHistory\(this\.messages\)\)/);
 });
 
 test("HTTP and WebSocket agent requests are authenticated before routing", () => {
