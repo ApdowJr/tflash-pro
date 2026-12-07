@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [agent, history, tools, auth, worker, wrangler, workflow] = await Promise.all([
+const [agent, history, approval, tools, auth, worker, wrangler, workflow] = await Promise.all([
   readFile(new URL("../cloudflare/chat-agent.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/chat-history.ts", import.meta.url), "utf8"),
+  readFile(new URL("../cloudflare/chat-approval.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/chat-tools.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/agent-auth.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/worker.ts", import.meta.url), "utf8"),
@@ -27,9 +28,13 @@ test("chat agent uses the Workers AI binding, sanitizes history, and forwards ca
   assert.match(agent, /toUIMessageStreamResponse\(\)/);
 });
 
-test("untrusted client history cannot inject system/developer roles or tool parts", () => {
+test("untrusted client history keeps only text and HMAC-signed approval parts", () => {
   assert.match(history, /message\.role !== "user" && message\.role !== "assistant"/);
-  assert.match(history, /part\.type !== "text"/);
+  assert.match(history, /function safeApprovalPart/);
+  assert.match(history, /approval\.signature/);
+  assert.match(history, /canonicalizeApprovalInput\(part\.input\)/);
+  assert.match(history, /Tool parts are never accepted from user messages/);
+  assert.match(history, /HMAC-signed approval request\/response parts/);
   assert.match(history, /typeof part\.text !== "string"/);
   assert.match(history, /Array\.isArray\(messages\)/);
   assert.match(history, /Array\.isArray\(message\.parts\)/);
@@ -40,6 +45,10 @@ test("untrusted client history cannot inject system/developer roles or tool part
   assert.match(history, /MAX_MESSAGE_ID_LENGTH = 200/);
   assert.ok(history.includes(String.raw`/[\x00-\x1f\x7f]/`));
   assert.match(agent, /convertToModelMessages\(sanitizeChatHistory\(this\.messages\)\)/);
+  assert.match(agent, /getChatApprovalSecret\(approvalSql\)/);
+  assert.match(agent, /createChatToolApproval\(approvalSql, approvalIdentity\)/);
+  assert.match(agent, /guardChatTools\(createChatTools\(\), approvalSql, approvalIdentity\)/);
+  assert.match(agent, /experimental_toolApprovalSecret: approvalSecret/);
 });
 
 test("HTTP and WebSocket agent requests are authenticated before routing", () => {
@@ -106,4 +115,22 @@ test("Cloudflare identity keeps the Vercel principal separate from its D1 owner 
   assert.match(agent, /ALTER TABLE tflash_chat_identity ADD COLUMN d1_owner_id TEXT/);
   assert.match(agent, /existing\.d1_owner_id !== d1OwnerId/);
   assert.match(agent, /!identity \|\| !identity\.d1_owner_id/);
+});
+
+
+test("Cloudflare approval records are signed, scoped, expiring, and consumed once", () => {
+  assert.match(approval, /tflash_chat_approval_secret/);
+  assert.match(approval, /crypto\.getRandomValues\(new Uint8Array\(32\)\)/);
+  assert.match(approval, /experimental_toolApprovalSecret/); // configured by the ChatAgent
+  assert.match(approval, /tflash_chat_approval_epoch/);
+  assert.match(approval, /tflash_chat_tool_approvals/);
+  assert.match(approval, /APPROVAL_TTL_MS = 24 \* 60 \* 60 \* 1_000/);
+  assert.match(approval, /hasMatchingApprovedResponse/);
+  assert.match(approval, /item\.signature === "string"/);
+  assert.match(approval, /state='approved'/);
+  assert.match(approval, /state='consumed'/);
+  assert.match(approval, /RETURNING tool_call_id/);
+  assert.match(approval, /SAFE_WITHOUT_APPROVAL = new Set\(\["update_plan", "create_artifact"\]\)/);
+  assert.match(approval, /Tool approval is missing, expired, revoked, or already used/);
+  assert.match(approval, /revokeChatApprovals/);
 });
