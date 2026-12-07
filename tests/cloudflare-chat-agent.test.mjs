@@ -17,7 +17,7 @@ test("Cloudflare chat agent persists verified identity outside client-writable s
   assert.match(agent, /CREATE TABLE IF NOT EXISTS tflash_chat_identity/);
   assert.match(agent, /existing\.owner_id !== ownerId/);
   assert.match(agent, /existing\.account_kind !== accountKind/);
-  assert.match(agent, /SELECT owner_id,account_kind FROM tflash_chat_identity/);
+  assert.match(agent, /SELECT owner_id,d1_owner_id,account_kind FROM tflash_chat_identity/);
 });
 
 test("chat agent uses the Workers AI binding, sanitizes history, and forwards cancellation", () => {
