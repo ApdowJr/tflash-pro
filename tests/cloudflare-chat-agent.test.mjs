@@ -58,3 +58,11 @@ test("CI generates Cloudflare binding types before TypeScript checks", () => {
   assert.match(workflow, /name: Generate Cloudflare Worker types\s+run: corepack pnpm cf-typegen/);
   assert.ok(workflow.indexOf("Generate Cloudflare Worker types") < workflow.indexOf("name: Typecheck"));
 });
+
+test("chat authentication never accepts a long-lived owner proof from URL parameters", () => {
+  assert.doesNotMatch(auth, /searchParams\.get\(["']ownerProof["']\)/);
+  assert.doesNotMatch(auth, /OWNER_PROOF_HEADER/);
+  assert.match(auth, /d1GetChat\(env\.DB as never/);
+  assert.match(auth, /\.eq\("user_id", data\.user\.id\)/);
+  assert.match(auth, /verifyChatOwnership\(data\.user\.id, route\.name, chat\.owner_proof\)/);
+});
