@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useAgent } from "agents/react";
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import { useAppSettings } from "@/components/settings/app-settings";
+import { toTflashMessages } from "@/components/chat/cloudflare-chat-message";
 
 const SESSION_ID_PATTERN = /^[a-zA-Z0-9_-]{1,200}$/;
 
@@ -66,7 +67,7 @@ export function useCloudflareChatAdapter({
   );
 
   return {
-    messages: chat.messages,
+    messages: toTflashMessages(chat.messages),
     status: chat.status,
     isBusy:
       chat.isStreaming ||
