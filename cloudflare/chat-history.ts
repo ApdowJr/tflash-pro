@@ -34,7 +34,7 @@ function safeApprovalPart(value: unknown): SafeApprovalPart | undefined {
 
   if (
     typeof part.type !== "string" ||
-    (part.type !== "dynamic-tool" && !/^tool-[a-zA-Z0-9_-]{1,128}$/.test(part.type)) ||
+    !/^tool-[a-zA-Z0-9_-]{1,128}$/.test(part.type) ||
     (part.state !== "approval-requested" && part.state !== "approval-responded") ||
     typeof part.toolCallId !== "string" ||
     part.toolCallId.length < 1 ||
