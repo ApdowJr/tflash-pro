@@ -9,6 +9,7 @@ import {
   type ToolSet,
 } from "ai";
 import { sanitizeChatHistory } from "@/cloudflare/chat-history";
+import { createChatToolApproval, getChatApprovalSecret, guardChatTools } from "@/cloudflare/chat-approval";
 import { CHAT_TOOL_STOP_CONDITION, createChatTools } from "@/cloudflare/chat-tools";
 import { resolveLanguageModel } from "@/lib/providers/runtime";
 import { sanitizeSelection, type RawSelection } from "@/lib/providers/selection";
@@ -151,9 +152,23 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
       model = resolved.model;
     }
 
+    const approvalIdentity = {
+      ownerId: identity.owner_id,
+      ownerKind: identity.account_kind,
+      // Each ChatAgent Durable Object is one conversation; its ID is stable
+      // across isolates and is never supplied by the browser as an owner key.
+      sessionId: this.ctx.id.toString(),
+    } as const;
+    const approvalSql = this.ctx.storage.sql;
+    const approvalSecret = getChatApprovalSecret(approvalSql);
+    const tools = guardChatTools(createChatTools(), approvalSql, approvalIdentity);
+    const toolApproval = createChatToolApproval(approvalSql, approvalIdentity);
+
     const result = streamText({
       model,
-      tools: createChatTools(),
+      tools,
+      toolApproval,
+      experimental_toolApprovalSecret: approvalSecret,
       stopWhen: CHAT_TOOL_STOP_CONDITION,
       system:
         "You are Tflash, a helpful assistant and senior software engineering partner. " +
