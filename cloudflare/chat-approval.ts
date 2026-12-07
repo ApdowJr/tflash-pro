@@ -269,18 +269,20 @@ async function recordPendingApproval(
     row.expires_at > now;
 }
 
-function approvalResponseMatches(
+async function hasMatchingApprovedResponse(
   messages: readonly ModelMessage[],
   binding: ApprovalBinding,
-): boolean {
+): Promise<boolean> {
   const calls = new Map<string, { toolName: string; input: unknown }>();
   const requests = new Map<string, string>();
+  const approvedIds = new Set<string>();
 
   for (const message of messages) {
     if (!Array.isArray(message.content)) continue;
     for (const part of message.content) {
       if (!part || typeof part !== "object") continue;
       const item = part as Record<string, unknown>;
+
       if (message.role === "assistant" && item.type === "tool-call" &&
           typeof item.toolCallId === "string" && typeof item.toolName === "string") {
         calls.set(item.toolCallId, { toolName: item.toolName, input: item.input });
@@ -288,52 +290,20 @@ function approvalResponseMatches(
           typeof item.approvalId === "string" && typeof item.toolCallId === "string" &&
           typeof item.signature === "string") {
         requests.set(item.approvalId, item.toolCallId);
+      } else if (message.role === "tool" && item.type === "tool-approval-response" &&
+          item.approved === true && typeof item.approvalId === "string") {
+        approvedIds.add(item.approvalId);
       }
     }
   }
 
-  for (const message of messages) {
-    if (message.role !== "tool" || !Array.isArray(message.content)) continue;
-    for (const part of message.content) {
-      if (!part || typeof part !== "object") continue;
-      const item = part as Record<string, unknown>;
-      if (item.type !== "tool-approval-response" || item.approved !== true ||
-          typeof item.approvalId !== "string") continue;
-
-      const toolCallId = requests.get(item.approvalId);
-      if (toolCallId !== binding.toolCallId) continue;
-      const call = calls.get(toolCallId);
-      if (!call || call.toolName !== binding.toolName) continue;
-      if (awaitDigestUnavailable()) return false;
-      // The caller separately compares the canonical input digest in the
-      // async verifier below; this branch only checks the approval linkage.
-      return true;
-    }
-  }
-  return false;
-}
-
-// Keeps the approval linkage check synchronous and makes input comparison explicit.
-function awaitDigestUnavailable(): boolean {
-  return false;
-}
-
-async function hasMatchingApprovedResponse(
-  messages: readonly ModelMessage[],
-  binding: ApprovalBinding,
-): Promise<boolean> {
-  if (!approvalResponseMatches(messages, binding)) return false;
   const expected = await approvalInputDigest(binding.input);
-
-  for (const message of messages) {
-    if (!Array.isArray(message.content)) continue;
-    for (const part of message.content) {
-      if (!part || typeof part !== "object") continue;
-      const item = part as Record<string, unknown>;
-      if (message.role !== "assistant" || item.type !== "tool-call" ||
-          item.toolCallId !== binding.toolCallId || item.toolName !== binding.toolName) continue;
-      return await approvalInputDigest(item.input).then((actual) => actual === expected);
-    }
+  for (const approvalId of approvedIds) {
+    const toolCallId = requests.get(approvalId);
+    if (toolCallId !== binding.toolCallId) continue;
+    const call = calls.get(toolCallId);
+    if (!call || call.toolName !== binding.toolName) continue;
+    if (await approvalInputDigest(call.input) === expected) return true;
   }
   return false;
 }
