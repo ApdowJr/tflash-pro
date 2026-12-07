@@ -55,7 +55,8 @@ test("Cloudflare UI messages are projected through the existing TFlash renderer 
 });
 
 test("Cloudflare message projection does not advertise Eve approval or workspace parity", () => {
-  assert.match(messageMapper, /Approval, file, source, reasoning and unknown tool/);\n  assert.match(messageMapper, /parts are intentionally omitted/);
+  assert.match(messageMapper, /Approval, file, source, reasoning and unknown tool/);
+  assert.match(messageMapper, /parts are intentionally omitted/);
   assert.match(adapter, /not wired into AgentChat yet/);
   assert.match(productionChat, /useEveAgent/);
   assert.doesNotMatch(productionChat, /useCloudflareChatAdapter/);
