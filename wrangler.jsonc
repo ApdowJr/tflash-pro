@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tflash-pro",
-  "main": ".open-next/worker.js",
+  "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-12-06",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -11,6 +11,14 @@
   },
   "ai": {
     "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "CHAT_STREAMS", "class_name": "ChatStream" }
+    ]
+  },
+  "exports": {
+    "ChatStream": { "type": "durable-object", "storage": "sqlite" }
   },
   "d1_databases": [
     {
