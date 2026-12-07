@@ -54,9 +54,9 @@ test("tool approval events carry explicit approval and call identifiers", () => 
 test("SSE encoding uses validated event names and JSON-safe data", () => {
   const event = { ...base, type: "text.delta", messageId: "assistant_123", delta: "line 1\\n\ndata: injected" };
   const frame = encodeChatSse(event);
-  assert.match(frame, /^id: stream_12345678:1\\nevent: text\\.delta\\ndata: /);
-  assert.equal(frame.endsWith("\\n\\n"), true);
-  const data = frame.split("\\n").find((line) => line.startsWith("data: "));
+  assert.match(frame, /^id: stream_12345678:1\nevent: text\.delta\ndata: /);
+  assert.equal(frame.endsWith("\n\n"), true);
+  const data = frame.split("\n").find((line) => line.startsWith("data: "));
   assert.ok(data);
   assert.deepEqual(decodeChatSseData(data.slice(6)), event);
   assert.throws(() => decodeChatSseData("{"));
