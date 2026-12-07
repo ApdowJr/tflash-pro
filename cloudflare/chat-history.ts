@@ -37,7 +37,7 @@ export function sanitizeChatHistory(messages: readonly UIMessage[]): UIMessage[]
       typeof message.id !== "string" ||
       message.id.length < 1 ||
       message.id.length > MAX_MESSAGE_ID_LENGTH ||
-      /[\\u0000-\\u001f\\u007f]/.test(message.id) ||
+      /[\x00-\x1f\x7f]/.test(message.id) ||
       !Array.isArray(message.parts)
     ) continue;
 
