@@ -109,7 +109,7 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
       "SELECT owner_id,d1_owner_id,account_kind FROM tflash_chat_identity WHERE singleton=1",
     ).toArray()[0];
 
-    if (!identity) {
+    if (!identity || !identity.d1_owner_id) {
       return Response.json({ error: "Conversation authentication failed." }, { status: 401 });
     }
 
