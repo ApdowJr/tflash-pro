@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [adapter, messageMapper, productionChat] = await Promise.all([
+const [adapter, messageMapper, productionChat, lifecycle] = await Promise.all([
   readFile(new URL("../components/chat/cloudflare-chat-adapter.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/chat/cloudflare-chat-message.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/chat/agent-chat.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/chat/cloudflare-chat-events.ts", import.meta.url), "utf8"),
 ]);
 
 test("Cloudflare adapter binds one authenticated ChatAgent instance to the conversation ID", () => {
@@ -29,7 +30,7 @@ test("Cloudflare adapter preserves durable stream recovery and explicit cancella
   assert.match(adapter, /chat\.stop/);
   assert.match(adapter, /chat\.resumeStream/);
   assert.match(adapter, /chat\.isRecovering/);
-  assert.match(adapter, /onTurnEnd/);
+  assert.match(adapter, /onTurnEnd:\s*handleTurnEnd/);
 });
 
 test("Cloudflare adapter does not bypass the unported Eve approval and interaction system", () => {
@@ -55,4 +56,15 @@ test("Cloudflare message projection does not advertise Eve approval or workspace
   assert.match(adapter, /not wired into AgentChat yet/);
   assert.match(productionChat, /useEveAgent/);
   assert.doesNotMatch(productionChat, /useCloudflareChatAdapter/);
+});
+
+test("Cloudflare lifecycle projection maps recovery, disconnect, busy, error and cancellation states", () => {
+  assert.match(adapter, /projectCloudflareRunState\(/);
+  assert.match(adapter, /setLastTurnEnd\(event\)/);
+  assert.match(lifecycle, /if \(signals\.recovering\) return "resuming"/);
+  assert.match(lifecycle, /if \(signals\.disconnected\) return "interrupted"/);
+  assert.match(lifecycle, /if \(signals\.busy\) return "working"/);
+  assert.match(lifecycle, /signals\.lastTurnEnd\?\.outcome === "error"/);
+  assert.match(lifecycle, /signals\.lastTurnEnd\?\.outcome === "aborted"/);
+  assert.doesNotMatch(lifecycle, /approval|interactionId|turnId/);
 });
