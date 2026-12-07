@@ -15,11 +15,13 @@ import { sanitizeSelection, type RawSelection } from "@/lib/providers/selection"
 
 type ChatAgentState = {
   readonly ownerId: string;
+  readonly d1OwnerId: string;
   readonly accountKind: "supabase" | "vercel";
 };
 
 type ChatIdentityRow = {
   owner_id: string;
+  d1_owner_id: string | null;
   account_kind: "supabase" | "vercel";
 };
 
@@ -44,8 +46,9 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
     context: Parameters<AIChatAgent<ChatAgentEnv, ChatAgentState>["onConnect"]>[1],
   ): Promise<void> {
     const ownerId = context.request.headers.get("x-tflash-owner-id");
+    const d1OwnerId = context.request.headers.get("x-tflash-d1-owner-id");
     const accountKind = context.request.headers.get("x-tflash-account-kind");
-    if (!ownerId || ownerId.length > 512 ||
+    if (!ownerId || ownerId.length > 512 || !d1OwnerId || d1OwnerId.length > 512 ||
         (accountKind !== "supabase" && accountKind !== "vercel")) {
       throw new Error("Conversation authentication failed.");
     }
@@ -54,21 +57,44 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
       CREATE TABLE IF NOT EXISTS tflash_chat_identity (
         singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
         owner_id TEXT NOT NULL,
+        d1_owner_id TEXT,
         account_kind TEXT NOT NULL CHECK(account_kind IN ('supabase','vercel'))
       )
     `);
 
+    // Upgrade an existing local DO identity row without changing D1 or the
+    // deployed database schema. The Worker supplies both identities only
+    // after verifying the authenticated account owns this conversation.
+    const columns = this.ctx.storage.sql.exec<{ name: string }>(
+      "PRAGMA table_info(tflash_chat_identity)",
+    ).toArray();
+    if (!columns.some((column) => column.name === "d1_owner_id")) {
+      this.ctx.storage.sql.exec("ALTER TABLE tflash_chat_identity ADD COLUMN d1_owner_id TEXT");
+    }
+
     const existing = this.ctx.storage.sql.exec<ChatIdentityRow>(
-      "SELECT owner_id,account_kind FROM tflash_chat_identity WHERE singleton=1",
+      "SELECT owner_id,d1_owner_id,account_kind FROM tflash_chat_identity WHERE singleton=1",
     ).toArray()[0];
 
-    if (existing && (existing.owner_id !== ownerId || existing.account_kind !== accountKind)) {
+    if (existing && (
+      existing.owner_id !== ownerId ||
+      existing.account_kind !== accountKind ||
+      (existing.d1_owner_id !== null && existing.d1_owner_id !== d1OwnerId)
+    )) {
       throw new Error("Conversation identity mismatch.");
     }
 
     if (!existing) {
       this.ctx.storage.sql.exec(
-        "INSERT INTO tflash_chat_identity(singleton,owner_id,account_kind) VALUES(1,?,?)",
+        "INSERT INTO tflash_chat_identity(singleton,owner_id,d1_owner_id,account_kind) VALUES(1,?,?,?)",
+        ownerId,
+        d1OwnerId,
+        accountKind,
+      );
+    } else if (existing.d1_owner_id === null) {
+      this.ctx.storage.sql.exec(
+        "UPDATE tflash_chat_identity SET d1_owner_id=? WHERE singleton=1 AND owner_id=? AND account_kind=? AND d1_owner_id IS NULL",
+        d1OwnerId,
         ownerId,
         accountKind,
       );
@@ -80,7 +106,7 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
     options?: OnChatMessageOptions,
   ): Promise<Response> {
     const identity = this.ctx.storage.sql.exec<ChatIdentityRow>(
-      "SELECT owner_id,account_kind FROM tflash_chat_identity WHERE singleton=1",
+      "SELECT owner_id,d1_owner_id,account_kind FROM tflash_chat_identity WHERE singleton=1",
     ).toArray()[0];
 
     if (!identity) {
