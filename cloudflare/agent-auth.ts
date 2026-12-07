@@ -4,7 +4,6 @@ import { vercelPrincipal } from "@/lib/auth-vercel";
 import { requestSupabase } from "@/lib/supabase/request";
 import { d1GetChat } from "@/lib/cloudflare/chat-store";
 import { verifyChatOwnership } from "@/lib/security/chat-ownership";
-import { OWNER_PROOF_HEADER } from "@/lib/security/chat-ownership-wire";
 
 type ChatAgentWorkerEnv = {
   readonly DB: AuthD1Binding;
@@ -37,10 +36,6 @@ async function authorize(
   const origin = request.headers.get("origin");
   if (!origin || origin !== new URL(request.url).origin) return reject(403);
 
-  const url = new URL(request.url);
-  const proof = request.headers.get(OWNER_PROOF_HEADER) ??
-    url.searchParams.get("ownerProof");
-
   let ownerId: string;
   let accountKind: "supabase" | "vercel";
 
@@ -48,7 +43,7 @@ async function authorize(
   const vercel = await vercelPrincipal(request.headers, auth);
 
   if (vercel) {
-    if (!vercel.authUserId || !verifyChatOwnership(vercel.id, route.name, proof)) {
+    if (!vercel.authUserId) {
       return reject(404);
     }
     try {
