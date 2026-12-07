@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [agent, history, auth, worker, wrangler, workflow] = await Promise.all([
+const [agent, history, tools, auth, worker, wrangler, workflow] = await Promise.all([
   readFile(new URL("../cloudflare/chat-agent.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/chat-history.ts", import.meta.url), "utf8"),
+  readFile(new URL("../cloudflare/chat-tools.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/agent-auth.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/worker.ts", import.meta.url), "utf8"),
   readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"),
@@ -73,4 +74,16 @@ test("chat authentication never accepts a long-lived owner proof from URL parame
   assert.match(auth, /d1GetChat\(env\.DB as never/);
   assert.match(auth, /\.eq\("user_id", data\.user\.id\)/);
   assert.match(auth, /verifyChatOwnership\(data\.user\.id, route\.name, chat\.owner_proof\)/);
+});
+
+test("Cloudflare agent exposes only deterministic plan and artifact tools", () => {
+  assert.match(agent, /tools: createChatTools\\(\\)/);
+  assert.match(agent, /stopWhen: CHAT_TOOL_STOP_CONDITION/);
+  assert.match(tools, /update_plan: tool\\(/);
+  assert.match(tools, /create_artifact: tool\\(/);
+  assert.match(tools, /inputSchema: planInputSchema/);
+  assert.match(tools, /inputSchema: artifactInputSchema/);
+  assert.match(tools, /stepCountIs\\(5\\)/);
+  assert.doesNotMatch(tools, /fetch\\(|process\\.env|spawn\\(|exec\\(/);
+  assert.match(tools, /Network access, shell execution, filesystem access/);
 });
