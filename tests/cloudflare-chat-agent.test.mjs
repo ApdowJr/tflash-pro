@@ -38,6 +38,7 @@ test("untrusted client history cannot inject system/developer roles or tool part
   assert.match(history, /MAX_TEXT_PART_LENGTH = 50_000/);
   assert.match(history, /MAX_TOTAL_TEXT_LENGTH = 250_000/);
   assert.match(history, /MAX_MESSAGE_ID_LENGTH = 200/);
+  assert.ok(history.includes(String.raw`/[\\x00-\\x1f\\x7f]/`));
   assert.match(agent, /convertToModelMessages\(sanitizeChatHistory\(this\.messages\)\)/);
 });
 
