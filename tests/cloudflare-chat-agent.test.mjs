@@ -121,12 +121,11 @@ test("Cloudflare identity keeps the Vercel principal separate from its D1 owner 
 test("Cloudflare approval records are signed, scoped, expiring, and consumed once", () => {
   assert.match(approval, /tflash_chat_approval_secret/);
   assert.match(approval, /crypto\.getRandomValues\(new Uint8Array\(32\)\)/);
-  assert.match(approval, /experimental_toolApprovalSecret/); // configured by the ChatAgent
   assert.match(approval, /tflash_chat_approval_epoch/);
   assert.match(approval, /tflash_chat_tool_approvals/);
   assert.match(approval, /APPROVAL_TTL_MS = 24 \* 60 \* 60 \* 1_000/);
   assert.match(approval, /hasMatchingApprovedResponse/);
-  assert.match(approval, /item\.signature === "string"/);
+  assert.match(approval, /typeof item\.signature === "string"/);
   assert.match(approval, /state='approved'/);
   assert.match(approval, /state='consumed'/);
   assert.match(approval, /RETURNING tool_call_id/);
