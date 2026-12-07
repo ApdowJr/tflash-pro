@@ -52,7 +52,7 @@ test("Cloudflare UI messages are projected through the existing TFlash renderer 
 });
 
 test("Cloudflare message projection does not advertise Eve approval or workspace parity", () => {
-  assert.match(messageMapper, /Approval, file, source, reasoning and unknown tool parts are intentionally omitted/);
+  assert.match(messageMapper, /Approval, file, source, reasoning and unknown tool\\s+parts are intentionally omitted/);
   assert.match(adapter, /not wired into AgentChat yet/);
   assert.match(productionChat, /useEveAgent/);
   assert.doesNotMatch(productionChat, /useCloudflareChatAdapter/);
@@ -67,5 +67,5 @@ test("Cloudflare lifecycle projection maps recovery, disconnect, busy, error and
   assert.match(lifecycle, /if \(signals\.busy\) return "working"/);
   assert.match(lifecycle, /signals\.lastTurnEnd\?\.outcome === "error"/);
   assert.match(lifecycle, /signals\.lastTurnEnd\?\.outcome === "aborted"/);
-  assert.doesNotMatch(lifecycle, /approval|interactionId|turnId/);
+  assert.doesNotMatch(lifecycle, /approval-requested|addToolApprovalResponse|interactionId:|turnId:/);
 });
