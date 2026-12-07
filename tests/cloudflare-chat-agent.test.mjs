@@ -100,7 +100,7 @@ test("Cloudflare agent exposes only deterministic plan and artifact tools", () =
 test("Cloudflare identity keeps the Vercel principal separate from its D1 owner key", () => {
   assert.match(auth, /d1OwnerId = vercel\.authUserId/);
   assert.match(auth, /d1OwnerId = data\.user\.id/);
-  assert.match(auth, /headers\.set\\("x-tflash-d1-owner-id", d1OwnerId\)/);
+  assert.match(auth, /headers\.set\("x-tflash-d1-owner-id", d1OwnerId\)/);
   assert.match(agent, /x-tflash-d1-owner-id/);
   assert.match(agent, /PRAGMA table_info\(tflash_chat_identity\)/);
   assert.match(agent, /ALTER TABLE tflash_chat_identity ADD COLUMN d1_owner_id TEXT/);
