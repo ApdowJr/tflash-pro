@@ -159,7 +159,15 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
       // across isolates and is never supplied by the browser as an owner key.
       sessionId: this.ctx.id.toString(),
     } as const;
-    const approvalSql = this.ctx.storage.sql;
+    // Cloudflare's SqlStorageCursor.toArray() is intentionally non-generic,
+    // while the approval helpers use typed row projections at this boundary.
+    // The runtime SQL API is identical; keep the assertion local to this adapter.
+    const approvalSql = {
+      exec: (query: string, ...bindings: (string | number | null)[]) =>
+        this.ctx.storage.sql.exec(query, ...bindings) as unknown as {
+          toArray<T = Record<string, unknown>>(): T[];
+        },
+    };
     const approvalSecret = getChatApprovalSecret(approvalSql);
     const tools = guardChatTools(createChatTools(), approvalSql, approvalIdentity);
     const toolApproval = createChatToolApproval(approvalSql, approvalIdentity);
