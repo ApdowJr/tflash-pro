@@ -29,8 +29,15 @@ test("chat agent uses the Workers AI binding, sanitizes history, and forwards ca
 
 test("untrusted client history cannot inject system/developer roles or tool parts", () => {
   assert.match(history, /message\.role !== "user" && message\.role !== "assistant"/);
-  assert.match(history, /part\.type === "text"/);
-  assert.match(history, /message\.role/);
+  assert.match(history, /part\.type !== "text"/);
+  assert.match(history, /typeof part\.text !== "string"/);
+  assert.match(history, /Array\.isArray\(messages\)/);
+  assert.match(history, /Array\.isArray\(message\.parts\)/);
+  assert.match(history, /MAX_HISTORY_MESSAGES = 200/);
+  assert.match(history, /MAX_MESSAGE_PARTS = 100/);
+  assert.match(history, /MAX_TEXT_PART_LENGTH = 50_000/);
+  assert.match(history, /MAX_TOTAL_TEXT_LENGTH = 250_000/);
+  assert.match(history, /MAX_MESSAGE_ID_LENGTH = 200/);
   assert.match(agent, /convertToModelMessages\(sanitizeChatHistory\(this\.messages\)\)/);
 });
 
