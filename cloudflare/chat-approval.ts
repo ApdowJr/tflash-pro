@@ -220,7 +220,9 @@ async function recordPendingApproval(
   const epoch = currentApprovalEpoch(sql);
   const now = Date.now();
 
-  sql.exec("DELETE FROM tflash_chat_tool_approvals WHERE expires_at<=?", now);
+  // Keep expired and consumed rows as tombstones: deleting a call ID would let
+  // an old signed approval be replayed if a client reused that same ID later.
+  // The per-session cap intentionally fails closed instead of pruning history.
   const count = sql.exec<{ count: number }>(
     "SELECT COUNT(*) AS count FROM tflash_chat_tool_approvals WHERE owner_id=? AND owner_kind=? AND session_id=?",
     identity.ownerId,
