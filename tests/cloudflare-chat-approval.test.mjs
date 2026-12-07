@@ -71,6 +71,10 @@ test("web retrieval approvals are bound to a normalized HTTPS origin", () => {
     "https-origin:https://example.com",
   );
   assert.equal(
+    chatToolResourceScope("web_fetch", { url: "https://example.com./a" }),
+    "https-origin:https://example.com",
+  );
+  assert.equal(
     chatToolResourceScope("web_fetch", { url: "https://example.com/other" }),
     "https-origin:https://example.com",
   );
@@ -82,7 +86,9 @@ test("web retrieval approvals are bound to a normalized HTTPS origin", () => {
   assert.throws(() => chatToolResourceScope("web_fetch", { url: "http://example.com" }), /HTTPS/);
   assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://user:pass@example.com/" }), /HTTPS/);
   assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://example.com:8443/" }), /default port/);
-  assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://localhost/" }), /local hostnames/);
+  assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://localhost/" }), /local or IP-literal/);
+  assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://127.0.0.1/" }), /local or IP-literal/);
+  assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://[::1]/" }), /local or IP-literal/);
 });
 
 test("per-DO approval secret is random, persisted, and stable across reads", () => {
