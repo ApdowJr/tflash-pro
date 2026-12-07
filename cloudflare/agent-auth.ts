@@ -37,6 +37,7 @@ async function authorize(
   if (!origin || origin !== new URL(request.url).origin) return reject(403);
 
   let ownerId: string;
+  let d1OwnerId: string;
   let accountKind: "supabase" | "vercel";
 
   const auth = createAuth(env.DB);
@@ -59,6 +60,7 @@ async function authorize(
       );
     }
     ownerId = vercel.id;
+    d1OwnerId = vercel.authUserId;
     accountKind = "vercel";
   } else {
     const supabase = requestSupabase(request);
@@ -77,6 +79,7 @@ async function authorize(
       return reject(404);
     }
     ownerId = data.user.id;
+    d1OwnerId = data.user.id;
     accountKind = "supabase";
   }
 
@@ -84,6 +87,7 @@ async function authorize(
   // can inject these values because the Durable Object is not publicly bound.
   const headers = new Headers(request.headers);
   headers.set("x-tflash-owner-id", ownerId);
+  headers.set("x-tflash-d1-owner-id", d1OwnerId);
   headers.set("x-tflash-account-kind", accountKind);
   return new Request(request, { headers });
 }
