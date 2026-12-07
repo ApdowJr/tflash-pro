@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [agent, auth, worker, wrangler] = await Promise.all([
+const [agent, auth, worker, wrangler, workflow] = await Promise.all([
   readFile(new URL("../cloudflare/chat-agent.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/agent-auth.ts", import.meta.url), "utf8"),
   readFile(new URL("../cloudflare/worker.ts", import.meta.url), "utf8"),
   readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"),
+  readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
 ]);
 
 test("Cloudflare chat agent persists verified identity outside client-writable state", () => {
@@ -43,4 +44,17 @@ test("Wrangler declares the SQLite chat agent binding and migration", () => {
   assert.match(wrangler, /"name":\s*"ChatAgent",\s*"class_name":\s*"ChatAgent"/);
   assert.match(wrangler, /"ChatAgent":\s*\{\s*"type":\s*"durable-object",\s*"storage":\s*"sqlite"/);
   assert.match(wrangler, /"new_sqlite_classes":\s*\["ChatAgent"\]/);
+});
+
+test("Vercel AI Gateway requires a server-side key on Cloudflare and never falls back silently", () => {
+  assert.match(agent, /AI_GATEWAY_API_KEY\?\.trim\(\)/);
+  assert.match(agent, /Vercel AI Gateway is not configured/);
+  assert.match(agent, /https:\/\/ai-gateway\.vercel\.sh\/v1/);
+  assert.match(agent, /redirect: "error"/);
+  assert.match(agent, /ai\.languageModel\(selection\.modelId\)/);
+});
+
+test("CI generates Cloudflare binding types before TypeScript checks", () => {
+  assert.match(workflow, /name: Generate Cloudflare Worker types\s+run: corepack pnpm cf-typegen/);
+  assert.ok(workflow.indexOf("Generate Cloudflare Worker types") < workflow.indexOf("name: Typecheck"));
 });
