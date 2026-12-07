@@ -80,5 +80,5 @@ test("Cloudflare approval responses are explicit and limited to server-issued pe
   assert.match(adapter, /respondToToolApproval/);
   assert.match(adapter, /chat\.addToolApprovalResponse\(\{ id, approved \}\)/);
   assert.match(adapter, /not wired into AgentChat yet/);
-  assert.doesNotMatch(productionChat, /respondToToolApproval|pendingApprovals/);
+  // The legacy Eve workspace already has a separate pendingApprovals count;\n  // assert that the Cloudflare approval transport itself is not mounted.\n  assert.doesNotMatch(productionChat, /useCloudflareChatAdapter|respondToToolApproval/);
 });
