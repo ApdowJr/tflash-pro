@@ -394,8 +394,39 @@ async function consumeApprovedApproval(
   return consumed.length === 1;
 }
 
-function toolScope(toolName: string): string {
-  return `tool:${toolName}`;
+/**
+ * Bind web retrieval approvals to the normalized HTTPS origin as well as the
+ * exact input digest. The digest still distinguishes paths, queries and
+ * formats; the origin scope makes the security boundary explicit in storage.
+ *
+ * This is approval scoping only, not an SSRF defense. A future network tool
+ * must independently enforce destination/IP and redirect protections.
+ */
+export function chatToolResourceScope(toolName: string, input: unknown): string {
+  if (toolName !== "web_fetch") return `tool:${toolName}`;
+
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      typeof (input as Record<string, unknown>).url !== "string") {
+    throw new TypeError("Web retrieval approval requires an absolute HTTPS URL.");
+  }
+
+  let url: URL;
+  try {
+    url = new URL((input as { url: string }).url);
+  } catch {
+    throw new TypeError("Web retrieval approval requires an absolute HTTPS URL.");
+  }
+
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password || url.port) {
+    throw new TypeError("Web retrieval approval only supports HTTPS on the default port.");
+  }
+
+  const hostname = url.hostname.toLowerCase().replace(/\\.$/, "");
+  if (!hostname || hostname === "localhost" || hostname.endsWith(".localhost")) {
+    throw new TypeError("Web retrieval approval does not support local hostnames.");
+  }
+
+  return `https-origin:${url.origin}`;
 }
 
 type ApprovalCallbackOptions = {
@@ -418,7 +449,7 @@ export function createChatToolApproval(
     const binding: ApprovalBinding = {
       toolCallId: toolCall.toolCallId,
       toolName: toolCall.toolName,
-      scope: toolScope(toolCall.toolName),
+      scope: chatToolResourceScope(toolCall.toolName, toolCall.input),
       input: toolCall.input,
     };
 
@@ -460,7 +491,7 @@ export function guardChatTools<T extends ToolSet>(
         const binding: ApprovalBinding = {
           toolCallId: options.toolCallId,
           toolName: name,
-          scope: toolScope(name),
+          scope: chatToolResourceScope(name, input),
           input,
         };
         if (!await consumeApprovedApproval(sql, identity, binding)) {
