@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [adapter, messageMapper, productionChat, lifecycle] = await Promise.all([
+const [adapter, messageMapper, productionChat, lifecycle, approvalPanel] = await Promise.all([
   readFile(new URL("../components/chat/cloudflare-chat-adapter.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/chat/cloudflare-chat-message.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/chat/agent-chat.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/chat/cloudflare-chat-events.ts", import.meta.url), "utf8"),
+  readFile(new URL("../components/chat/cloudflare-approval-panel.tsx", import.meta.url), "utf8"),
 ]);
 
 test("Cloudflare adapter binds one authenticated ChatAgent instance to the conversation ID", () => {
@@ -82,4 +83,20 @@ test("Cloudflare approval responses are explicit and limited to server-issued pe
   assert.match(adapter, /chat\.addToolApprovalResponse\(\{ id, approved \}\)/);
   assert.match(adapter, /not wired into AgentChat yet/);
   // The legacy Eve workspace already has a separate pendingApprovals count;\n  // assert that the Cloudflare approval transport itself is not mounted.\n  assert.doesNotMatch(productionChat, /useCloudflareChatAdapter|respondToToolApproval/);
+});
+
+
+test("isolated Cloudflare approval panel requires explicit user decisions and redacts sensitive inputs", () => {
+  assert.match(approvalPanel, /Approval required/);
+  assert.match(approvalPanel, /Requested tool:/);
+  assert.match(approvalPanel, /View sanitized action details/);
+  assert.match(approvalPanel, /onRespond\(approval\.id, false\)/);
+  assert.match(approvalPanel, /onRespond\(approval\.id, true\)/);
+  assert.match(approvalPanel, /SENSITIVE_KEY/);
+  assert.match(approvalPanel, /\[redacted\]/);
+  assert.match(approvalPanel, /MAX_PREVIEW_LENGTH = 4_000/);
+  assert.match(approvalPanel, /pendingRef\.current\.has\(approvalId\)/);
+  assert.match(approvalPanel, /role="alert"/);
+  assert.match(approvalPanel, /not mounted in AgentChat/);
+  assert.doesNotMatch(productionChat, /CloudflareApprovalPanel/);
 });
