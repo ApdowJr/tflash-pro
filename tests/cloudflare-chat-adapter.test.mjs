@@ -90,8 +90,8 @@ test("isolated Cloudflare approval panel requires explicit user decisions and re
   assert.match(approvalPanel, /Approval required/);
   assert.match(approvalPanel, /Requested tool:/);
   assert.match(approvalPanel, /View sanitized action details/);
-  assert.match(approvalPanel, /onRespond\(approval\.id, false\)/);
-  assert.match(approvalPanel, /onRespond\(approval\.id, true\)/);
+  assert.match(approvalPanel, /respond\(approval\.id, false\)/);
+  assert.match(approvalPanel, /respond\(approval\.id, true\)/);
   assert.match(approvalPanel, /SENSITIVE_KEY/);
   assert.match(approvalPanel, /\[redacted\]/);
   assert.match(approvalPanel, /MAX_PREVIEW_LENGTH = 4_000/);
