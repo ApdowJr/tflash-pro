@@ -106,7 +106,8 @@ export async function d1AppendMessage(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const result = await db.prepare(`INSERT INTO tflash_messages(id,session_id,owner_id,sequence,role,content,parts_json,created_at)
       SELECT ?,c.session_id,c.owner_id,COALESCE((SELECT MAX(sequence)+1 FROM tflash_messages WHERE session_id=c.session_id),0),?,?,?,?
-      FROM tflash_chats c WHERE c.session_id=? AND c.owner_id=? AND c.deleted_at IS NULL`)
+      FROM tflash_chats c WHERE c.session_id=? AND c.owner_id=? AND c.deleted_at IS NULL
+      ON CONFLICT(session_id, sequence) DO NOTHING`)
       .bind(id, input.role, input.content, partsJson, createdAt, owner.sessionId, owner.id).run();
     if (result.success === false) fail();
     if ((result.meta?.changes ?? 0) === 1) {
