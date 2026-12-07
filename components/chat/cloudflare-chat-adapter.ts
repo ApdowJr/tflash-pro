@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useAgent } from "agents/react";
-import { useAgentChat } from "@cloudflare/ai-chat/react";
+import { getToolApproval, useAgentChat } from "@cloudflare/ai-chat/react";
 import { useAppSettings } from "@/components/settings/app-settings";
 import { toTflashMessages } from "@/components/chat/cloudflare-chat-message";
 import {
@@ -58,6 +58,28 @@ export function useCloudflareChatAdapter({
     onTurnEnd: handleTurnEnd,
   });
 
+  const pendingApprovals = chat.messages.flatMap((message) =>
+    message.parts.flatMap((part) => {
+      if (!("state" in part) || part.state !== "approval-requested") return [];
+      const approval = getToolApproval(part);
+      if (!approval || !("toolCallId" in part) || typeof part.toolCallId !== "string") return [];
+      const toolName = part.type === "dynamic-tool"
+        ? part.toolName
+        : part.type.startsWith("tool-") ? part.type.slice(5) : "unknown";
+      return [{
+        id: approval.id,
+        toolCallId: part.toolCallId,
+        toolName,
+        input: "input" in part ? part.input : undefined,
+      }];
+    }),
+  );
+
+  const respondToToolApproval = useCallback(
+    (id: string, approved: boolean) => chat.addToolApprovalResponse({ id, approved }),
+    [chat.addToolApprovalResponse],
+  );
+
   const sendText = useCallback(
     (text: string) => {
       const normalized = text.trim();
@@ -85,6 +107,8 @@ export function useCloudflareChatAdapter({
 
   return {
     messages: toTflashMessages(chat.messages),
+    pendingApprovals,
+    respondToToolApproval,
     status: chat.status,
     isBusy,
     isRecovering: chat.isRecovering,
