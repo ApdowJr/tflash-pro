@@ -60,7 +60,8 @@ test("Cloudflare message projection does not advertise Eve approval or workspace
 
 test("Cloudflare lifecycle projection maps recovery, disconnect, busy, error and cancellation states", () => {
   assert.match(adapter, /projectCloudflareRunState\(/);
-  assert.match(adapter, /setLastTurnEnd\(event\)/);
+  assert.match(adapter, /setTurnEndState\(\{ sessionId, event \}\)/);
+  assert.match(adapter, /turnEndState\?\.sessionId === sessionId/);
   assert.match(lifecycle, /if \(signals\.recovering\) return "resuming"/);
   assert.match(lifecycle, /if \(signals\.disconnected\) return "interrupted"/);
   assert.match(lifecycle, /if \(signals\.busy\) return "working"/);
