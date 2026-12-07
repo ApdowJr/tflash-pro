@@ -184,3 +184,35 @@ test("only explicitly safe plan and artifact tools bypass approval", async () =>
   );
   sql.db.close();
 });
+
+
+test("expired approval tombstones prevent a signed call ID from being rebound", async () => {
+  const sql = makeSql();
+  const policy = createChatToolApproval(sql, identity);
+  const call = {
+    toolCallId: "call-expiring",
+    toolName: "publish_content",
+    input: { target: "production" },
+  };
+  const originalNow = Date.now;
+  let now = originalNow();
+  Date.now = () => now;
+  try {
+    assert.equal((await policy({ toolCall: call, messages: [] })).type, "user-approval");
+    const messages = approvedMessages(call.toolCallId, call.toolName, call.input);
+    assert.equal(await policy({ toolCall: call, messages }), "approved");
+
+    now += 24 * 60 * 60 * 1_000 + 1;
+    assert.equal(
+      (await policy({ toolCall: call, messages })).type,
+      "denied",
+    );
+    assert.equal(
+      (await policy({ toolCall: call, messages: [] })).type,
+      "denied",
+    );
+  } finally {
+    Date.now = originalNow;
+    sql.db.close();
+  }
+});
