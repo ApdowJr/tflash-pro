@@ -17,7 +17,7 @@ test("Cloudflare Workers AI is the default, keyless model provider", () => {
   assert.ok(catalog.includes("10,000 free neurons per day"));
 });
 
-test("Workers AI uses Cloudflare OpenAI-compatible API from Eve runtime", () => {
+test("legacy Eve runtime keeps its hardened Workers AI API transport during dual-run migration", () => {
   assert.ok(runtime.includes("CLOUDFLARE_ACCOUNT_ID"));
   assert.ok(runtime.includes("CLOUDFLARE_API_TOKEN"));
   assert.ok(runtime.includes("https://api.cloudflare.com/client/v4/accounts/"));
@@ -28,9 +28,11 @@ test("Workers AI uses Cloudflare OpenAI-compatible API from Eve runtime", () => 
   assert.ok(!runtime.includes("agents/models/ai-sdk"));
 });
 
-test("the supported Cloudflare AI SDK dependencies are pinned", () => {
+test("Cloudflare Agents and AI Chat dependencies are pinned to compatible releases", () => {
   const pkg = JSON.parse(packageJson);
-  assert.equal(pkg.dependencies.agents, undefined);
-  assert.equal(pkg.dependencies["@ai-sdk/provider"], undefined);
+  assert.equal(pkg.dependencies.agents, "0.35.0");
+  assert.equal(pkg.dependencies["@cloudflare/ai-chat"], "0.12.4");
+  assert.equal(pkg.dependencies["@ai-sdk/react"], "4.0.196");
   assert.equal(pkg.dependencies.ai, "7.0.165");
+  assert.equal(pkg.dependencies["@ai-sdk/provider"], undefined);
 });
