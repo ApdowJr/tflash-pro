@@ -7,6 +7,7 @@ register();
 
 const {
   canonicalizeApprovalInput,
+  chatToolResourceScope,
   createChatToolApproval,
   getChatApprovalSecret,
   guardChatTools,
@@ -62,6 +63,26 @@ test("approval input canonicalization is stable and rejects non-JSON values", ()
   );
   assert.throws(() => canonicalizeApprovalInput({ value: undefined }), /JSON data/);
   assert.throws(() => canonicalizeApprovalInput("x".repeat(70_000)), /too large/);
+});
+
+test("web retrieval approvals are bound to a normalized HTTPS origin", () => {
+  assert.equal(
+    chatToolResourceScope("web_fetch", { url: "https://Example.com:443/a?b=1" }),
+    "https-origin:https://example.com",
+  );
+  assert.equal(
+    chatToolResourceScope("web_fetch", { url: "https://example.com/other" }),
+    "https-origin:https://example.com",
+  );
+  assert.equal(
+    chatToolResourceScope("web_fetch", { url: "https://other.example/" }),
+    "https-origin:https://other.example",
+  );
+  assert.equal(chatToolResourceScope("publish_content", {}), "tool:publish_content");
+  assert.throws(() => chatToolResourceScope("web_fetch", { url: "http://example.com" }), /HTTPS/);
+  assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://user:pass@example.com/" }), /HTTPS/);
+  assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://example.com:8443/" }), /default port/);
+  assert.throws(() => chatToolResourceScope("web_fetch", { url: "https://localhost/" }), /local hostnames/);
 });
 
 test("per-DO approval secret is random, persisted, and stable across reads", () => {
