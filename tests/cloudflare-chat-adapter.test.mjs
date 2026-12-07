@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [adapter, productionChat] = await Promise.all([
+const [adapter, messageMapper, productionChat] = await Promise.all([
   readFile(new URL("../components/chat/cloudflare-chat-adapter.ts", import.meta.url), "utf8"),
+  readFile(new URL("../components/chat/cloudflare-chat-message.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/chat/agent-chat.tsx", import.meta.url), "utf8"),
 ]);
 
@@ -33,6 +34,24 @@ test("Cloudflare adapter preserves durable stream recovery and explicit cancella
 
 test("Cloudflare adapter does not bypass the unported Eve approval and interaction system", () => {
   assert.doesNotMatch(adapter, /addToolApprovalResponse|clearHistory|setMessages/);
+  assert.match(adapter, /not wired into AgentChat yet/);
+  assert.match(productionChat, /useEveAgent/);
+  assert.doesNotMatch(productionChat, /useCloudflareChatAdapter/);
+});
+
+test("Cloudflare UI messages are projected through the existing TFlash renderer contract", () => {
+  assert.match(adapter, /messages:\s*toTflashMessages\(chat\.messages\)/);
+  assert.match(messageMapper, /part\.type === "text"/);
+  assert.match(messageMapper, /CLOUDFLARE_TOOL_NAMES = new Set\(\["update_plan", "create_artifact"\]\)/);
+  assert.match(messageMapper, /part\.type === "dynamic-tool"/);
+  assert.match(messageMapper, /part\.type\.startsWith\("tool-"\)/);
+  assert.match(messageMapper, /TOOL_STATES/);
+  assert.match(messageMapper, /message\.role !== "user" && message\.role !== "assistant"/);
+  assert.doesNotMatch(messageMapper, /approval-requested|approval-responded|type: "file"|reasoning/);
+});
+
+test("Cloudflare message projection does not advertise Eve approval or workspace parity", () => {
+  assert.match(messageMapper, /Approval, file, source, reasoning and unknown tool parts are intentionally omitted/);
   assert.match(adapter, /not wired into AgentChat yet/);
   assert.match(productionChat, /useEveAgent/);
   assert.doesNotMatch(productionChat, /useCloudflareChatAdapter/);
