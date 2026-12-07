@@ -35,7 +35,7 @@ test("untrusted client history keeps only text and HMAC-signed approval parts", 
   assert.match(history, /canonicalizeApprovalInput\(part\.input\)/);
   assert.match(history, /Tool parts are never accepted from user messages/);
   assert.match(history, /HMAC-signed approval request\/response parts/);
-  assert.match(history, /typeof part\.text !== "string"/);
+  assert.match(history, /typeof part\.text === "string"/);
   assert.match(history, /Array\.isArray\(messages\)/);
   assert.match(history, /Array\.isArray\(message\.parts\)/);
   assert.match(history, /MAX_HISTORY_MESSAGES = 200/);
@@ -94,8 +94,8 @@ test("chat authentication never accepts a long-lived owner proof from URL parame
 });
 
 test("Cloudflare agent exposes only deterministic plan and artifact tools", () => {
-  assert.ok(agent.includes("tools: createChatTools()"));
-  assert.ok(agent.includes("stopWhen: CHAT_TOOL_STOP_CONDITION"));
+  assert.ok(agent.includes("const tools = guardChatTools(createChatTools()"));
+  assert.ok(agent.includes("tools,\n      toolApproval,\n      experimental_toolApprovalSecret: approvalSecret"));\n  assert.ok(agent.includes("stopWhen: CHAT_TOOL_STOP_CONDITION"));
   assert.ok(tools.includes("update_plan: tool("));
   assert.ok(tools.includes("create_artifact: tool("));
   assert.ok(tools.includes("inputSchema: planInputSchema"));
