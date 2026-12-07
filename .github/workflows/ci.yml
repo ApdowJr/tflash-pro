@@ -67,6 +67,8 @@ jobs:
           PYTHON
             exit 1
           }
+      - name: Generate Cloudflare Worker types
+        run: corepack pnpm cf-typegen
       - name: Typecheck
         run: corepack pnpm typecheck
       - name: Build web application
