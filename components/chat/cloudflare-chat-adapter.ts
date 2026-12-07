@@ -1,24 +1,20 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useAgent } from "agents/react";
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import { useAppSettings } from "@/components/settings/app-settings";
 import { toTflashMessages } from "@/components/chat/cloudflare-chat-message";
+import {
+  projectCloudflareRunState,
+  type CloudflareTurnEnd,
+} from "@/components/chat/cloudflare-chat-events";
 
 const SESSION_ID_PATTERN = /^[a-zA-Z0-9_-]{1,200}$/;
 
-export type CloudflareChatTurnEnd = {
-  readonly requestId: string;
-  readonly messageIds?: string[];
-  readonly outcome: "completed" | "error" | "aborted" | "skipped";
-  readonly error?: string;
-  readonly replay: boolean;
-};
-
 type UseCloudflareChatAdapterOptions = {
   readonly sessionId: string;
-  readonly onTurnEnd?: (event: CloudflareChatTurnEnd) => void;
+  readonly onTurnEnd?: (event: CloudflareTurnEnd) => void;
 };
 
 /**
@@ -37,6 +33,12 @@ export function useCloudflareChatAdapter({
   }
 
   const { selection } = useAppSettings();
+  const [lastTurnEnd, setLastTurnEnd] = useState<CloudflareTurnEnd>();
+  const handleTurnEnd = useCallback((event: CloudflareTurnEnd) => {
+    setLastTurnEnd(event);
+    onTurnEnd?.(event);
+  }, [onTurnEnd]);
+
   const agent = useAgent({
     agent: "ChatAgent",
     name: sessionId,
@@ -52,7 +54,7 @@ export function useCloudflareChatAdapter({
     // A tab unmount must not cancel a durable server turn. Explicit Stop does.
     cancelOnClientAbort: false,
     syncMessagesToServer: true,
-    onTurnEnd,
+    onTurnEnd: handleTurnEnd,
   });
 
   const sendText = useCallback(
@@ -66,16 +68,27 @@ export function useCloudflareChatAdapter({
     [chat.sendMessage],
   );
 
+  const isBusy =
+    chat.isStreaming ||
+    chat.isServerStreaming ||
+    chat.isRecovering ||
+    chat.status === "submitted" ||
+    chat.status === "streaming";
+  const runState = projectCloudflareRunState({
+    busy: isBusy,
+    recovering: chat.isRecovering,
+    disconnected: Boolean(agent.connectionError),
+    hasError: Boolean(chat.error),
+    lastTurnEnd,
+  });
+
   return {
     messages: toTflashMessages(chat.messages),
     status: chat.status,
-    isBusy:
-      chat.isStreaming ||
-      chat.isServerStreaming ||
-      chat.isRecovering ||
-      chat.status === "submitted" ||
-      chat.status === "streaming",
+    isBusy,
     isRecovering: chat.isRecovering,
+    runState,
+    lastTurnEnd,
     error: chat.error,
     connectionError: agent.connectionError,
     sendText,
