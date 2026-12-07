@@ -421,10 +421,12 @@ export function chatToolResourceScope(toolName: string, input: unknown): string 
     throw new TypeError("Web retrieval approval only supports HTTPS on the default port.");
   }
 
-  const hostname = url.hostname.toLowerCase().replace(/\\.$/, "");
-  if (!hostname || hostname === "localhost" || hostname.endsWith(".localhost")) {
-    throw new TypeError("Web retrieval approval does not support local hostnames.");
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (!hostname || hostname === "localhost" || hostname.endsWith(".localhost") ||
+      hostname.startsWith("[") || /^\d+(?:\.\d+){3}$/.test(hostname)) {
+    throw new TypeError("Web retrieval approval does not support local or IP-literal hosts.");
   }
+  url.hostname = hostname;
 
   return `https-origin:${url.origin}`;
 }
