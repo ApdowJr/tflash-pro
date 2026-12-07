@@ -77,13 +77,13 @@ test("chat authentication never accepts a long-lived owner proof from URL parame
 });
 
 test("Cloudflare agent exposes only deterministic plan and artifact tools", () => {
-  assert.match(agent, /tools: createChatTools\\(\\)/);
-  assert.match(agent, /stopWhen: CHAT_TOOL_STOP_CONDITION/);
-  assert.match(tools, /update_plan: tool\\(/);
-  assert.match(tools, /create_artifact: tool\\(/);
-  assert.match(tools, /inputSchema: planInputSchema/);
-  assert.match(tools, /inputSchema: artifactInputSchema/);
-  assert.match(tools, /stepCountIs\\(5\\)/);
-  assert.doesNotMatch(tools, /fetch\\(|process\\.env|spawn\\(|exec\\(/);
-  assert.match(tools, /Network access, shell execution, filesystem access/);
+  assert.ok(agent.includes("tools: createChatTools()"));
+  assert.ok(agent.includes("stopWhen: CHAT_TOOL_STOP_CONDITION"));
+  assert.ok(tools.includes("update_plan: tool("));
+  assert.ok(tools.includes("create_artifact: tool("));
+  assert.ok(tools.includes("inputSchema: planInputSchema"));
+  assert.ok(tools.includes("inputSchema: artifactInputSchema"));
+  assert.ok(tools.includes("stepCountIs(5)"));
+  assert.doesNotMatch(tools, /fetch\(|process\.env|spawn\(|exec\(/);
+  assert.ok(tools.includes("Network access, shell execution, filesystem access"));
 });
