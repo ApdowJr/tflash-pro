@@ -9,6 +9,7 @@ import {
   type ToolSet,
 } from "ai";
 import { sanitizeChatHistory } from "@/cloudflare/chat-history";
+import { CHAT_TOOL_STOP_CONDITION, createChatTools } from "@/cloudflare/chat-tools";
 import { resolveLanguageModel } from "@/lib/providers/runtime";
 import { sanitizeSelection, type RawSelection } from "@/lib/providers/selection";
 
@@ -126,6 +127,8 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
 
     const result = streamText({
       model,
+      tools: createChatTools(),
+      stopWhen: CHAT_TOOL_STOP_CONDITION,
       system:
         "You are Tflash, a helpful assistant and senior software engineering partner. " +
         "Be accurate, practical, security-conscious, and concise. Reply in the user's language. " +
