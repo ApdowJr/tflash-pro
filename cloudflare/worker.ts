@@ -5,7 +5,7 @@ import handler from "../.open-next/worker.js";
 export { ChatStream } from "./chat-stream";
 
 export default {
-  fetch(request: Request, env: unknown, ctx: ExecutionContext) {
-    return handler.fetch(request, env, ctx);
+  fetch(request: Request, env: unknown, ctx: unknown) {
+    return handler.fetch(request, env as never, ctx as never);
   },
 };
