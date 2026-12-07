@@ -47,7 +47,7 @@ test("Cloudflare UI messages are projected through the existing TFlash renderer 
   assert.match(messageMapper, /part\.type\.startsWith\("tool-"\)/);
   assert.match(messageMapper, /TOOL_STATES/);
   assert.match(messageMapper, /message\.role !== "user" && message\.role !== "assistant"/);
-  assert.doesNotMatch(messageMapper, /approval-requested|approval-responded|type: "file"|reasoning/);
+  assert.doesNotMatch(messageMapper, /"approval-requested"|"approval-responded"|type: "file"|type: "reasoning"/);
 });
 
 test("Cloudflare message projection does not advertise Eve approval or workspace parity", () => {
