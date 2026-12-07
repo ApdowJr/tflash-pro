@@ -6,12 +6,12 @@ type ChatStreamState = {
   storage: {
     sql: SqlStorage;
     setAlarm(when: Date | number): Promise<void>;
-    deleteAll(): Promise<void>;
   };
 };
 type StreamMeta = {
   owner_id: string;
   session_id: string;
+  stream_id: string;
   status: "active" | "completed" | "error" | "cancelled" | "expired";
   created_at: number;
   expires_at: number;
@@ -56,6 +56,7 @@ export class ChatStream {
         singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
         owner_id TEXT NOT NULL,
         session_id TEXT NOT NULL,
+        stream_id TEXT NOT NULL,
         status TEXT NOT NULL CHECK(status IN ('active','completed','error','cancelled','expired')),
         created_at INTEGER NOT NULL,
         expires_at INTEGER NOT NULL
@@ -95,11 +96,11 @@ export class ChatStream {
       if (event.type !== "stream.started" || event.sequence !== 1) return json({ error: "Stream must start with sequence 1." }, 409);
       const now = Date.now();
       this.sql.exec(
-        "INSERT INTO stream_meta(singleton,owner_id,session_id,status,created_at,expires_at) VALUES(1,?,?, 'active', ?, ?)",
-        input.ownerId, event.sessionId, now, now + STREAM_TTL_MS,
+        "INSERT INTO stream_meta(singleton,owner_id,session_id,status,created_at,expires_at) VALUES(1,?,?,?, 'active', ?, ?)",
+        input.ownerId, event.sessionId, event.streamId, now, now + STREAM_TTL_MS,
       );
       await this.ctx.storage.setAlarm(now + STREAM_TTL_MS);
-    } else if (meta.owner_id !== input.ownerId || meta.session_id !== event.sessionId) {
+    } else if (meta.owner_id !== input.ownerId || meta.session_id !== event.sessionId || meta.stream_id !== event.streamId) {
       return json({ error: "Stream not found." }, 404);
     } else if (meta.status !== "active") {
       return json({ error: "Stream is already terminal." }, 409);
@@ -129,7 +130,7 @@ export class ChatStream {
       "INSERT INTO stream_events(sequence,event_type,event_json,byte_length,created_at) VALUES(?,?,?,?,?)",
       event.sequence, event.type, serialized, byteLength, Date.now(),
     );
-    if (event.type === "stream.completed" || event.type === "message.completed" && event.finishReason === "stop") {
+    if (event.type === "stream.completed") {
       this.sql.exec("UPDATE stream_meta SET status='completed' WHERE singleton=1");
     } else if (event.type === "stream.error") {
       this.sql.exec("UPDATE stream_meta SET status='error' WHERE singleton=1");
@@ -170,14 +171,16 @@ export class ChatStream {
       const ownerId = body && typeof body === "object" && !Array.isArray(body)
         ? (body as { ownerId?: unknown }).ownerId : undefined;
       if (!validOwner(ownerId)) return json({ error: "Invalid stream owner." }, 400);
+      const streamId = new URL(request.url).searchParams.get("streamId");
+      if (!streamId || !/^[a-zA-Z0-9_-]{8,200}$/.test(streamId)) return json({ error: "Invalid stream identifier." }, 400);
       const meta = this.meta();
-      if (!meta || meta.owner_id !== ownerId) return json({ error: "Stream not found." }, 404);
+      if (!meta || meta.owner_id !== ownerId || meta.stream_id !== streamId) return json({ error: "Stream not found." }, 404);
       if (meta.status !== "active") return json({ cancelled: false, status: meta.status });
       const sequence = (this.sql.exec<{ last_sequence: number | null }>(
         "SELECT MAX(sequence) AS last_sequence FROM stream_events",
       ).one().last_sequence ?? 0) + 1;
       const event: ChatStreamEvent = {
-        version: 1, type: "stream.cancelled", streamId: this.streamIdFromRequest(request),
+        version: 1, type: "stream.cancelled", streamId,
         sessionId: meta.session_id, sequence,
       };
       const serialized = JSON.stringify(event);
@@ -206,18 +209,12 @@ export class ChatStream {
     if (!meta || meta.expires_at > Date.now()) return;
     this.sql.exec("DELETE FROM stream_events");
     this.sql.exec("UPDATE stream_meta SET status='expired' WHERE singleton=1");
-    await this.ctx.storage.deleteAll();
   }
 
   private meta(): StreamMeta | undefined {
     return this.sql.exec<StreamMeta>(
-      "SELECT owner_id,session_id,status,created_at,expires_at FROM stream_meta WHERE singleton=1",
+      "SELECT owner_id,session_id,stream_id,status,created_at,expires_at FROM stream_meta WHERE singleton=1",
     ).toArray()[0];
   }
 
-  private streamIdFromRequest(request: Request): string {
-    // The stream ID is supplied by the caller's binding-derived object name in
-    // the URL host, never accepted from a browser-provided request body.
-    return new URL(request.url).searchParams.get("streamId") ?? "";
-  }
 }
