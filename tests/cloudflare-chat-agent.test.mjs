@@ -95,7 +95,8 @@ test("chat authentication never accepts a long-lived owner proof from URL parame
 
 test("Cloudflare agent exposes only deterministic plan and artifact tools", () => {
   assert.ok(agent.includes("const tools = guardChatTools(createChatTools()"));
-  assert.ok(agent.includes("tools,\n      toolApproval,\n      experimental_toolApprovalSecret: approvalSecret"));\n  assert.ok(agent.includes("stopWhen: CHAT_TOOL_STOP_CONDITION"));
+  assert.ok(agent.includes("tools,\n      toolApproval,\n      experimental_toolApprovalSecret: approvalSecret"));
+  assert.ok(agent.includes("stopWhen: CHAT_TOOL_STOP_CONDITION"));
   assert.ok(tools.includes("update_plan: tool("));
   assert.ok(tools.includes("create_artifact: tool("));
   assert.ok(tools.includes("inputSchema: planInputSchema"));
