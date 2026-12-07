@@ -33,11 +33,12 @@ export function useCloudflareChatAdapter({
   }
 
   const { selection } = useAppSettings();
-  const [lastTurnEnd, setLastTurnEnd] = useState<CloudflareTurnEnd>();
+  const [turnEndState, setTurnEndState] = useState<{ readonly sessionId: string; readonly event: CloudflareTurnEnd }>();
+  const lastTurnEnd = turnEndState?.sessionId === sessionId ? turnEndState.event : undefined;
   const handleTurnEnd = useCallback((event: CloudflareTurnEnd) => {
-    setLastTurnEnd(event);
+    setTurnEndState({ sessionId, event });
     onTurnEnd?.(event);
-  }, [onTurnEnd]);
+  }, [onTurnEnd, sessionId]);
 
   const agent = useAgent({
     agent: "ChatAgent",
