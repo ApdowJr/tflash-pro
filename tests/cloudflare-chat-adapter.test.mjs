@@ -34,7 +34,10 @@ test("Cloudflare adapter preserves durable stream recovery and explicit cancella
 });
 
 test("Cloudflare adapter does not bypass the unported Eve approval and interaction system", () => {
-  assert.doesNotMatch(adapter, /addToolApprovalResponse|clearHistory|setMessages/);
+  assert.match(adapter, /getToolApproval/);
+  assert.match(adapter, /chat\.addToolApprovalResponse\(\{ id, approved \}\)/);
+  assert.match(adapter, /pendingApprovals/);
+  assert.doesNotMatch(adapter, /clearHistory|setMessages/);
   assert.match(adapter, /not wired into AgentChat yet/);
   assert.match(productionChat, /useEveAgent/);
   assert.doesNotMatch(productionChat, /useCloudflareChatAdapter/);
@@ -68,4 +71,14 @@ test("Cloudflare lifecycle projection maps recovery, disconnect, busy, error and
   assert.match(lifecycle, /signals\.lastTurnEnd\?\.outcome === "error"/);
   assert.match(lifecycle, /signals\.lastTurnEnd\?\.outcome === "aborted"/);
   assert.doesNotMatch(lifecycle, /approval-requested|addToolApprovalResponse|interactionId:|turnId:/);
+});
+
+
+test("Cloudflare approval responses are explicit and limited to server-issued pending approvals", () => {
+  assert.match(adapter, /part\.state !== "approval-requested"/);
+  assert.match(adapter, /const approval = getToolApproval\(part\)/);
+  assert.match(adapter, /respondToToolApproval/);
+  assert.match(adapter, /chat\.addToolApprovalResponse\(\{ id, approved \}\)/);
+  assert.match(adapter, /not wired into AgentChat yet/);
+  assert.doesNotMatch(productionChat, /respondToToolApproval|pendingApprovals/);
 });
