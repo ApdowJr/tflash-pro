@@ -1,5 +1,6 @@
 import { AIChatAgent, type OnChatMessageOptions } from "@cloudflare/ai-chat";
 import { createAI } from "agents/models/ai-sdk";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import {
   convertToModelMessages,
   streamText,
@@ -21,7 +22,8 @@ type ChatIdentityRow = {
 };
 
 type ChatAgentEnv = Cloudflare.Env & {
-  AI: Parameters<typeof createAI>[0]["binding"];
+  /** Server-side Vercel AI Gateway credential; never sent to the browser. */
+  AI_GATEWAY_API_KEY?: string;
 };
 
 /**
@@ -93,12 +95,31 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
         : {},
     );
 
-    let model: LanguageModel | string;
+    let model: LanguageModel;
     if (selection.providerId === "cloudflare-ai") {
+      // Use the native binding: no account token or public REST credential is needed.
       const ai = createAI({ binding: this.env.AI });
-      model = ai(selection.modelId);
+      model = ai.languageModel(selection.modelId);
+    } else if (selection.providerId === "gateway") {
+      // Vercel's deployment OIDC token is not available in a Cloudflare Worker.
+      // Require a dedicated server-side Gateway key rather than silently
+      // switching providers or forwarding a browser-supplied credential.
+      const apiKey = this.env.AI_GATEWAY_API_KEY?.trim();
+      if (!apiKey || apiKey.length > 4096 || /[\\r\\n]/.test(apiKey)) {
+        throw new Error("Vercel AI Gateway is not configured for this Cloudflare deployment.");
+      }
+      model = createOpenAICompatible({
+        name: "vercel-ai-gateway",
+        baseURL: "https://ai-gateway.vercel.sh/v1",
+        apiKey,
+        includeUsage: true,
+        fetch: (input, init) => fetch(input, { ...init, redirect: "error" }),
+      })(selection.modelId);
     } else {
       const resolved = await resolveLanguageModel(selection, identity.owner_id);
+      if (typeof resolved.model === "string") {
+        throw new Error("The selected provider did not resolve to a supported language model.");
+      }
       model = resolved.model;
     }
 
