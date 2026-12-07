@@ -8,6 +8,7 @@ import {
   type LanguageModel,
   type ToolSet,
 } from "ai";
+import { sanitizeChatHistory } from "@/cloudflare/chat-history";
 import { resolveLanguageModel } from "@/lib/providers/runtime";
 import { sanitizeSelection, type RawSelection } from "@/lib/providers/selection";
 
@@ -129,7 +130,9 @@ export class ChatAgent extends AIChatAgent<ChatAgentEnv, ChatAgentState> {
         "You are Tflash, a helpful assistant and senior software engineering partner. " +
         "Be accurate, practical, security-conscious, and concise. Reply in the user's language. " +
         "Never claim to have performed an action unless it actually succeeded.",
-      messages: await convertToModelMessages(this.messages),
+      // AIChatAgent persists client-supplied UIMessage history. Strip roles and
+      // parts that the browser must never be able to inject into model context.
+      messages: await convertToModelMessages(sanitizeChatHistory(this.messages)),
       abortSignal: options?.abortSignal,
     });
 
