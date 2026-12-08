@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tflash-pro",
+  "name": "tflash-pro-app",
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-12-06",
   "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
