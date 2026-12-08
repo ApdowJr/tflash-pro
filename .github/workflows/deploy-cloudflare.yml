@@ -72,7 +72,7 @@ jobs:
           path = Path("wrangler.jsonc")
           config = json.loads(path.read_text())
           config["workers_dev"] = False
-          path.write_text(json.dumps(config, indent=2) + "\\n")
+          path.write_text(json.dumps(config, indent=2) + "\n")
           PY
           corepack pnpm exec wrangler deploy --config wrangler.jsonc --var "APP_URL:$APP_URL"
 
@@ -92,6 +92,6 @@ jobs:
           path = Path("wrangler.jsonc")
           config = json.loads(path.read_text())
           config["workers_dev"] = True
-          path.write_text(json.dumps(config, indent=2) + "\\n")
+          path.write_text(json.dumps(config, indent=2) + "\n")
           PY
           corepack pnpm exec wrangler deploy --config wrangler.jsonc --var "APP_URL:$APP_URL"
