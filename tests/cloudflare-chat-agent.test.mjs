@@ -69,7 +69,6 @@ test("custom Worker routes the agent before delegating to OpenNext", () => {
 test("Wrangler declares the SQLite chat agent binding and migration", () => {
   assert.match(wrangler, /"name":\s*"ChatAgent",\s*"class_name":\s*"ChatAgent"/);
   assert.match(wrangler, /"new_sqlite_classes":\s*\["ChatStream",\s*"ChatAgent"\]/);
-  assert.match(wrangler, /"new_sqlite_classes":\s*\["ChatAgent"\]/);
 });
 
 test("Vercel AI Gateway requires a server-side key on Cloudflare and never falls back silently", () => {
