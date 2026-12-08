@@ -56,7 +56,7 @@ test("HTTP and WebSocket agent requests are authenticated before routing", () =>
   assert.match(auth, /onBeforeRequest:\s*\(incoming, route\) => authorize/);
   assert.match(auth, /vercelPrincipal\(request\.headers, auth\)/);
   assert.match(auth, /requestSupabase\(request\)/);
-  assert.match(auth, /d1GetChat\(env\.DB as never/);
+  assert.match(auth, /d1GetCloudflareChat\(env\.DB as never/);
   assert.match(auth, /headers\.set\("x-tflash-owner-id", ownerId\)/);
 });
 
@@ -86,8 +86,8 @@ test("CI generates Cloudflare binding types before TypeScript checks", () => {
 test("chat authentication never accepts a long-lived owner proof from URL parameters", () => {
   assert.doesNotMatch(auth, /searchParams\.get\(["']ownerProof["']\)/);
   assert.doesNotMatch(auth, /OWNER_PROOF_HEADER/);
-  assert.match(auth, /d1GetChat\(env\.DB as never/);
-  assert.match(auth, /d1GetChat\(env\.DB as never, \{ id: d1OwnerId, sessionId: route\.name \}\)/);
+  assert.match(auth, /d1GetCloudflareChat\(env\.DB as never/);
+  assert.match(auth, /d1GetCloudflareChat\(env\.DB as never, \{ id: d1OwnerId, kind: accountKind, sessionId: route\.name \}\)/);
   assert.match(auth, /if \(!chat\) return reject\(404\)/);
   assert.doesNotMatch(auth, /verifyChatOwnership|owner_proof|OWNER_PROOF_HEADER/);
 });
