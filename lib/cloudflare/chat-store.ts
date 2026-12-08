@@ -12,6 +12,60 @@ const MAX_MESSAGE_BYTES = 1_000_000;
 const MAX_PARTS_BYTES = 1_000_000;
 const MAX_CHAT_PAGE = 100;
 
+export type D1CloudflareChatOwner = { id: string; kind: "supabase" | "vercel"; sessionId: string };
+type CloudflareChatRow = { session_id: string; title: string | null; created_at: number; updated_at: number };
+function assertCloudflareOwner(owner: D1CloudflareChatOwner): void {
+  if (!owner || (owner.kind !== "supabase" && owner.kind !== "vercel") ||
+      typeof owner.id !== "string" || owner.id.length < 1 || owner.id.length > 512 ||
+      typeof owner.sessionId !== "string" || !/^[a-zA-Z0-9_-]{1,200}$/.test(owner.sessionId)) {
+    throw new TypeError("Invalid Cloudflare chat owner.");
+  }
+}
+
+/** Cloudflare-native sessions intentionally do not depend on Better Auth's user table. */
+export async function d1CreateCloudflareChat(
+  db: PermissionD1Database, owner: D1CloudflareChatOwner, title: string | null = null,
+): Promise<boolean> {
+  assertCloudflareOwner(owner);
+  if (title !== null && (typeof title !== "string" || !title.trim() || title.length > MAX_CHAT_TITLE)) {
+    throw new TypeError("Invalid chat title.");
+  }
+  const now = Date.now();
+  const result = await db.prepare(`INSERT INTO tflash_cf_chats(session_id,owner_id,owner_kind,title,created_at,updated_at,deleted_at)
+    VALUES(?,?,?,?,?,?,NULL) ON CONFLICT(session_id) DO NOTHING`)
+    .bind(owner.sessionId, owner.id, owner.kind, title?.trim() ?? null, now, now).run();
+  if (result.success === false) fail();
+  return (result.meta?.changes ?? 0) === 1;
+}
+
+export async function d1ListCloudflareChats(
+  db: PermissionD1Database, ownerId: string, ownerKind: "supabase" | "vercel", limit = 50,
+): Promise<D1ChatSummary[]> {
+  if ((ownerKind !== "supabase" && ownerKind !== "vercel") ||
+      typeof ownerId !== "string" || ownerId.length < 1 || ownerId.length > 512 ||
+      !Number.isSafeInteger(limit) || limit < 1 || limit > MAX_CHAT_PAGE) {
+    throw new TypeError("Invalid Cloudflare chat query.");
+  }
+  const result = await db.prepare(`SELECT session_id,title,created_at,updated_at FROM tflash_cf_chats
+    WHERE owner_kind=? AND owner_id=? AND deleted_at IS NULL
+    ORDER BY updated_at DESC,session_id DESC LIMIT ?`)
+    .bind(ownerKind, ownerId, limit).all<CloudflareChatRow>();
+  if (result.success === false || !Array.isArray(result.results)) fail();
+  return result.results.map(row => ({
+    id: row.session_id, title: row.title, createdAt: row.created_at, updatedAt: row.updated_at,
+  }));
+}
+
+export async function d1GetCloudflareChat(
+  db: PermissionD1Database, owner: D1CloudflareChatOwner,
+): Promise<D1ChatSummary | null> {
+  assertCloudflareOwner(owner);
+  const row = await db.prepare(`SELECT session_id,title,created_at,updated_at FROM tflash_cf_chats
+    WHERE session_id=? AND owner_id=? AND owner_kind=? AND deleted_at IS NULL LIMIT 1`)
+    .bind(owner.sessionId, owner.id, owner.kind).first<CloudflareChatRow>();
+  return row ? { id: row.session_id, title: row.title, createdAt: row.created_at, updatedAt: row.updated_at } : null;
+}
+
 function fail(): never { throw new Error("Chat storage unavailable."); }
 function assertOwner(owner: D1PermissionOwner): void {
   if (!owner || typeof owner.id !== "string" || owner.id.length < 1 || owner.id.length > 512 ||
