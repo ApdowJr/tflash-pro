@@ -70,7 +70,7 @@ export function CloudflareChatScreen({ sessionId }: { readonly sessionId: string
               questionsFor={() => []}
             />
           ))}
-          <CloudflareApprovalPanel approvals={chat.pendingApprovals} onRespond={async (id, approved) => { await chat.respondToToolApproval(id, approved); }} />
+          <CloudflareApprovalPanel approvals={chat.pendingApprovals} onRespond={(id, approved) => Promise.resolve(chat.respondToToolApproval(id, approved)).then(() => undefined)} />
           {chat.error || chat.connectionError ? (
             <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">
               Chat connection failed. Check your connection and try again.
