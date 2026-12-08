@@ -1,18 +1,23 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { AgentMessage } from "@/components/chat/agent-message";
 import { CloudflareApprovalPanel } from "@/components/chat/cloudflare-approval-panel";
 import { useCloudflareChatAdapter } from "@/components/chat/cloudflare-chat-adapter";
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Button } from "@/components/ui/button";
+import { ModelPicker } from "@/components/settings/model-picker";
+import { SettingsDialog } from "@/components/settings/settings-dialog";
 
 export function CloudflareChatScreen({ sessionId }: { readonly sessionId: string }) {
   const chat = useCloudflareChatAdapter({ sessionId });
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsProvider, setSettingsProvider] = useState<string>();
 
-  const send = useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
+  const send = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = draft.trim();
     if (!text || chat.isBusy || sending) return;
@@ -35,6 +40,7 @@ export function CloudflareChatScreen({ sessionId }: { readonly sessionId: string
           <p className="text-xs text-muted-foreground">Experimental runtime · Session {sessionId.slice(0, 8)}</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setModelPickerOpen(true)}>Model</Button>
           {chat.isRecovering ? (
             <Button size="sm" variant="outline" onClick={() => void chat.resumeStream()}>Resume</Button>
           ) : null}
@@ -73,6 +79,20 @@ export function CloudflareChatScreen({ sessionId }: { readonly sessionId: string
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
+
+      <ModelPicker
+        open={modelPickerOpen}
+        onOpenChange={setModelPickerOpen}
+        onOpenSettings={(providerId) => {
+          setSettingsProvider(providerId);
+          setSettingsOpen(true);
+        }}
+      />
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        initialProvider={settingsProvider}
+      />
 
       <div className="border-t bg-background/95 px-3 py-3 sm:px-6">
         <form className="mx-auto flex w-full max-w-4xl items-end gap-2" onSubmit={send}>
