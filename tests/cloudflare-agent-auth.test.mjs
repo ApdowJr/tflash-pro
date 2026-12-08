@@ -41,13 +41,13 @@ test("only agent routes are delegated to the Durable Object router", async () =>
   assert.equal(await routeChatAgent(request("/api/health"), {}), null);
 });
 
-test("Supabase sessions require an authenticated user and matching D1 ownership", async () => {
+test("Supabase sessions require an authenticated user and matching owner kind", async () => {
   globalThis.__cfSupabaseUser = { id: "supabase-user-a" };
-  globalThis.__cfChatExists = true;
   const authorized = await authorize(request());
   assert.ok(authorized instanceof Request);
   assert.equal(globalThis.__cfLookupOwner.id, "supabase-user-a");
-  assert.equal(globalThis.__cfLookupOwner.sessionId, "session-a");\n  assert.equal(globalThis.__cfLookupOwner.kind, "supabase");
+  assert.equal(globalThis.__cfLookupOwner.sessionId, "session-a");
+  assert.equal(globalThis.__cfLookupOwner.kind, "supabase");
   assert.equal(authorized.headers.get("x-tflash-owner-id"), "supabase-user-a");
   assert.equal(authorized.headers.get("x-tflash-d1-owner-id"), "supabase-user-a");
   assert.equal(authorized.headers.get("x-tflash-account-kind"), "supabase");
@@ -57,11 +57,12 @@ test("Supabase sessions require an authenticated user and matching D1 ownership"
   assert.equal(missing.status, 404);
 });
 
-test("Vercel sessions use the verified Better Auth user for D1 ownership", async () => {
+test("Vercel sessions use the verified Better Auth user and owner kind", async () => {
   globalThis.__cfVercelPrincipal = { id: "vercel:alice", authUserId: "better-auth-user-a" };
   const authorized = await authorize(request());
   assert.ok(authorized instanceof Request);
-  assert.equal(globalThis.__cfLookupOwner.id, "better-auth-user-a");\n  assert.equal(globalThis.__cfLookupOwner.kind, "vercel");
+  assert.equal(globalThis.__cfLookupOwner.id, "better-auth-user-a");
+  assert.equal(globalThis.__cfLookupOwner.kind, "vercel");
   assert.equal(authorized.headers.get("x-tflash-owner-id"), "vercel:alice");
   assert.equal(authorized.headers.get("x-tflash-d1-owner-id"), "better-auth-user-a");
   assert.equal(authorized.headers.get("x-tflash-account-kind"), "vercel");
