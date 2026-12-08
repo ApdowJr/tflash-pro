@@ -20,6 +20,9 @@ test("chat streams use a SQLite-backed Durable Object binding", () => {
   assert.doesNotMatch(wrangler, /"exports"\s*:/);
   assert.match(wrangler, /"name":\s*"CHAT_STREAMS",\s*"class_name":\s*"ChatStream"/);
   assert.match(wrangler, /"new_sqlite_classes":\s*\["ChatStream",\s*"ChatAgent"\]/);
+  assert.match(stream, /import \{ DurableObject \} from "cloudflare:workers"/);
+  assert.match(stream, /class ChatStream extends DurableObject/);
+  assert.match(stream, /super\(ctx, env\)/);
   assert.match(stream, /CREATE TABLE IF NOT EXISTS stream_meta/);
   assert.match(stream, /CREATE TABLE IF NOT EXISTS stream_events/);
 });
