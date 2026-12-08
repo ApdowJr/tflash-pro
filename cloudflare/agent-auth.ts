@@ -3,7 +3,6 @@ import { createAuth, type AuthD1Binding } from "@/lib/auth";
 import { vercelPrincipal } from "@/lib/auth-vercel";
 import { requestSupabase } from "@/lib/supabase/request";
 import { d1GetChat } from "@/lib/cloudflare/chat-store";
-import { verifyChatOwnership } from "@/lib/security/chat-ownership";
 
 type ChatAgentWorkerEnv = {
   readonly DB: AuthD1Binding;
@@ -44,21 +43,7 @@ async function authorize(
   const vercel = await vercelPrincipal(request.headers, auth);
 
   if (vercel) {
-    if (!vercel.authUserId) {
-      return reject(404);
-    }
-    try {
-      const chat = await d1GetChat(env.DB as never, {
-        id: vercel.authUserId,
-        sessionId: route.name,
-      });
-      if (!chat) return reject(404);
-    } catch {
-      return Response.json(
-        { error: "Conversation service is unavailable." },
-        { status: 503, headers: { "cache-control": "no-store" } },
-      );
-    }
+    if (!vercel.authUserId) return reject(404);
     ownerId = vercel.id;
     d1OwnerId = vercel.authUserId;
     accountKind = "vercel";
@@ -66,21 +51,22 @@ async function authorize(
     const supabase = requestSupabase(request);
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) return reject(401);
-
-    const { data: chat, error: lookupError } = await supabase
-      .from("tflash_chats")
-      .select("owner_proof")
-      .eq("session_id", route.name)
-      .eq("user_id", data.user.id)
-      .maybeSingle();
-
-    if (lookupError || !chat ||
-        !verifyChatOwnership(data.user.id, route.name, chat.owner_proof)) {
-      return reject(404);
-    }
     ownerId = data.user.id;
     d1OwnerId = data.user.id;
     accountKind = "supabase";
+  }
+
+  // Cloudflare-native sessions for both account types live in the D1 chat
+  // index. The account is authenticated independently above, then the
+  // owner-scoped lookup prevents cross-account Durable Object access.
+  try {
+    const chat = await d1GetChat(env.DB as never, { id: d1OwnerId, sessionId: route.name });
+    if (!chat) return reject(404);
+  } catch {
+    return Response.json(
+      { error: "Conversation service is unavailable." },
+      { status: 503, headers: { "cache-control": "no-store" } },
+    );
   }
 
   // Never trust identity headers supplied by the browser. Only this Worker
