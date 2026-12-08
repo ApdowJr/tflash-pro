@@ -3,7 +3,6 @@ import { parseChatStreamEvent, type ChatStreamEvent } from "@/lib/cloudflare/cha
 
 type SqlCursor<T> = { toArray(): T[]; one(): T };
 type SqlStorage = { exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]): SqlCursor<T> };
-};
 type StreamMeta = {
   owner_id: string;
   session_id: string;
