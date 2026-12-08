@@ -8,12 +8,15 @@ db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys = ON")
 db.executescript(migration)
 db.executescript(migration)
+cloudflare_chat_migration = Path("cloudflare/migrations/0002_cloudflare_chat_sessions.sql").read_text(encoding="utf-8")
+db.executescript(cloudflare_chat_migration)
+db.executescript(cloudflare_chat_migration)
 
 expected = {
     "user", "session", "account", "verification", "tflash_chats",
     "tflash_messages", "tflash_workspaces", "tflash_permission_epochs",
     "tflash_permission_grants", "tflash_web_call_decisions",
-    "tflash_tracked_tasks", "tflash_task_continuation_attempts",
+    "tflash_tracked_tasks", "tflash_task_continuation_attempts", "tflash_cf_chats",
 }
 actual = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 if expected - actual:
@@ -58,6 +61,33 @@ if db.execute("SELECT 1 FROM session WHERE id='auth-session'").fetchone() is not
     raise SystemExit("Better Auth user deletion did not cascade to sessions.")
 if db.execute("SELECT 1 FROM account WHERE id='credential-account'").fetchone() is not None:
     raise SystemExit("Better Auth user deletion did not cascade to accounts.")
+
+
+# Cloudflare-native chats support both Supabase and Vercel identities without
+# requiring a Supabase Auth UUID to exist in Better Auth's user table.
+db.execute(
+    "INSERT INTO tflash_cf_chats(session_id,owner_id,owner_kind,created_at,updated_at) VALUES(?,?,?,?,?)",
+    ("cf-supabase", "supabase-uuid-not-in-better-auth", "supabase", 1, 1),
+)
+db.execute(
+    "INSERT INTO tflash_cf_chats(session_id,owner_id,owner_kind,created_at,updated_at) VALUES(?,?,?,?,?)",
+    ("cf-vercel", "better-auth-user", "vercel", 1, 1),
+)
+if db.execute(
+    "SELECT owner_kind FROM tflash_cf_chats WHERE session_id=? AND owner_id=?",
+    ("cf-supabase", "supabase-uuid-not-in-better-auth"),
+).fetchone() != ("supabase",):
+    raise SystemExit("Cloudflare chat lookup failed for Supabase identity.")
+if db.execute(
+    "SELECT 1 FROM tflash_cf_chats WHERE session_id=? AND owner_id=? AND owner_kind=?",
+    ("cf-supabase", "supabase-uuid-not-in-better-auth", "vercel"),
+).fetchone() is not None:
+    raise SystemExit("Tenant-isolation failure: Vercel identity accessed a Supabase chat.")
+if db.execute(
+    "SELECT 1 FROM tflash_cf_chats WHERE session_id=? AND owner_id=? AND owner_kind=?",
+    ("cf-vercel", "better-auth-user", "supabase"),
+).fetchone() is not None:
+    raise SystemExit("Tenant-isolation failure: Supabase identity accessed a Vercel chat.")
 
 for uid, name, email in [("alice", "Alice", "alice@example.test"), ("bob", "Bob", "bob@example.test")]:
     db.execute("INSERT INTO user(id,name,email,createdAt,updatedAt) VALUES(?,?,?,?,?)", (uid,name,email,1,1))
