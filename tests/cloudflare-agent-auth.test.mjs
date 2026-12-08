@@ -11,7 +11,7 @@ registerHooks({
     if (specifier === "@/lib/auth") return { url: "data:text/javascript,export function createAuth(){return {};}", shortCircuit: true };
     if (specifier === "@/lib/auth-vercel") return { url: "data:text/javascript,export async function vercelPrincipal(){return globalThis.__cfVercelPrincipal;}", shortCircuit: true };
     if (specifier === "@/lib/supabase/request") return { url: "data:text/javascript,export function requestSupabase(){return {auth:{getUser:async()=>({data:{user:globalThis.__cfSupabaseUser},error:null})}};}", shortCircuit: true };
-    if (specifier === "@/lib/cloudflare/chat-store") return { url: "data:text/javascript,export async function d1GetChat(_db,owner){globalThis.__cfLookupOwner=owner;return globalThis.__cfChatExists?{id:owner.sessionId}:null;}", shortCircuit: true };
+    if (specifier === "@/lib/cloudflare/chat-store") return { url: "data:text/javascript,export async function d1GetCloudflareChat(_db,owner){globalThis.__cfLookupOwner=owner;return globalThis.__cfChatExists?{id:owner.sessionId}:null;}", shortCircuit: true };
     if (specifier.startsWith("@/")) return { url: new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href, shortCircuit: true };
     return nextResolve(specifier);
   },
@@ -47,7 +47,7 @@ test("Supabase sessions require an authenticated user and matching D1 ownership"
   const authorized = await authorize(request());
   assert.ok(authorized instanceof Request);
   assert.equal(globalThis.__cfLookupOwner.id, "supabase-user-a");
-  assert.equal(globalThis.__cfLookupOwner.sessionId, "session-a");
+  assert.equal(globalThis.__cfLookupOwner.sessionId, "session-a");\n  assert.equal(globalThis.__cfLookupOwner.kind, "supabase");
   assert.equal(authorized.headers.get("x-tflash-owner-id"), "supabase-user-a");
   assert.equal(authorized.headers.get("x-tflash-d1-owner-id"), "supabase-user-a");
   assert.equal(authorized.headers.get("x-tflash-account-kind"), "supabase");
@@ -61,7 +61,7 @@ test("Vercel sessions use the verified Better Auth user for D1 ownership", async
   globalThis.__cfVercelPrincipal = { id: "vercel:alice", authUserId: "better-auth-user-a" };
   const authorized = await authorize(request());
   assert.ok(authorized instanceof Request);
-  assert.equal(globalThis.__cfLookupOwner.id, "better-auth-user-a");
+  assert.equal(globalThis.__cfLookupOwner.id, "better-auth-user-a");\n  assert.equal(globalThis.__cfLookupOwner.kind, "vercel");
   assert.equal(authorized.headers.get("x-tflash-owner-id"), "vercel:alice");
   assert.equal(authorized.headers.get("x-tflash-d1-owner-id"), "better-auth-user-a");
   assert.equal(authorized.headers.get("x-tflash-account-kind"), "vercel");
