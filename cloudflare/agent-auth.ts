@@ -60,7 +60,7 @@ async function authorize(
   // index. The account is authenticated independently above, then the
   // owner-scoped lookup prevents cross-account Durable Object access.
   try {
-    const chat = await d1GetChat(env.DB as never, { id: d1OwnerId, sessionId: route.name });
+    const chat = await d1GetCloudflareChat(env.DB as never, { id: d1OwnerId, kind: accountKind, sessionId: route.name });
     if (!chat) return reject(404);
   } catch {
     return Response.json(
