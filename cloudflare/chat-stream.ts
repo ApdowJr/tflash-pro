@@ -1,12 +1,8 @@
+import { DurableObject } from "cloudflare:workers";
 import { parseChatStreamEvent, type ChatStreamEvent } from "@/lib/cloudflare/chat-protocol";
 
 type SqlCursor<T> = { toArray(): T[]; one(): T };
 type SqlStorage = { exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]): SqlCursor<T> };
-type ChatStreamState = {
-  storage: {
-    sql: SqlStorage;
-    setAlarm(when: Date | number): Promise<void>;
-  };
 };
 type StreamMeta = {
   owner_id: string;
@@ -17,7 +13,7 @@ type StreamMeta = {
   expires_at: number;
 };
 type EventRow = { sequence: number; event_json: string; byte_length: number };
-type ChatStreamEnv = Record<string, never>;
+type ChatStreamEnv = Cloudflare.Env;
 
 const MAX_BODY_BYTES = 1_000_000;
 const MAX_EVENTS = 10_000;
@@ -46,11 +42,12 @@ async function readBounded(request: Request): Promise<unknown> {
  * the Worker's CHAT_STREAMS binding; browser requests must pass the authenticated
  * chat API before reaching this class.
  */
-export class ChatStream {
+export class ChatStream extends DurableObject<ChatStreamEnv> {
   private readonly sql: SqlStorage;
 
-  constructor(private readonly ctx: ChatStreamState, _env: ChatStreamEnv) {
-    this.sql = ctx.storage.sql;
+  constructor(ctx: DurableObjectState, env: ChatStreamEnv) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql as unknown as SqlStorage;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS stream_meta (
         singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
