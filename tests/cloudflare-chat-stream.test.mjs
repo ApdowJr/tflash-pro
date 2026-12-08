@@ -18,7 +18,7 @@ test("Cloudflare deploy uses a custom OpenNext entry and keeps the generated fet
 
 test("chat streams use a SQLite-backed Durable Object binding", () => {
   assert.match(wrangler, /"name":\s*"CHAT_STREAMS",\s*"class_name":\s*"ChatStream"/);
-  assert.match(wrangler, /"ChatStream":\s*\{\s*"type":\s*"durable-object",\s*"storage":\s*"sqlite"/);
+  assert.match(wrangler, /"new_sqlite_classes":\s*\["ChatStream",\s*"ChatAgent"\]/);
   assert.match(stream, /CREATE TABLE IF NOT EXISTS stream_meta/);
   assert.match(stream, /CREATE TABLE IF NOT EXISTS stream_events/);
 });
