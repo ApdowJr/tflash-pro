@@ -57,7 +57,7 @@ test("HTTP and WebSocket agent requests are authenticated before routing", () =>
   assert.match(auth, /vercelPrincipal\(request\.headers, auth\)/);
   assert.match(auth, /requestSupabase\(request\)/);
   assert.match(auth, /d1GetChat\(env\.DB as never/);
-  assert.match(auth, /verifyChatOwnership\(/);
+  assert.match(auth, /d1GetChat\(env\.DB as never/);
   assert.match(auth, /headers\.set\("x-tflash-owner-id", ownerId\)/);
 });
 
@@ -88,8 +88,9 @@ test("chat authentication never accepts a long-lived owner proof from URL parame
   assert.doesNotMatch(auth, /searchParams\.get\(["']ownerProof["']\)/);
   assert.doesNotMatch(auth, /OWNER_PROOF_HEADER/);
   assert.match(auth, /d1GetChat\(env\.DB as never/);
-  assert.match(auth, /\.eq\("user_id", data\.user\.id\)/);
-  assert.match(auth, /verifyChatOwnership\(data\.user\.id, route\.name, chat\.owner_proof\)/);
+  assert.match(auth, /d1GetChat\(env\.DB as never, \{ id: d1OwnerId, sessionId: route\.name \}\)/);
+  assert.match(auth, /if \(!chat\) return reject\(404\)/);
+  assert.doesNotMatch(auth, /verifyChatOwnership|owner_proof|OWNER_PROOF_HEADER/);
 });
 
 test("Cloudflare agent exposes only deterministic plan and artifact tools", () => {
