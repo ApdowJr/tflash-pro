@@ -1,0 +1,113 @@
+import test, { afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@/lib/identity") return { url: "data:text/javascript,export async function currentPrincipal(){return globalThis.__cfPrincipal;}", shortCircuit: true };
+    if (specifier === "@/lib/cloudflare/auth") return { url: "data:text/javascript,export function getRequestD1Database(){return globalThis.__cfD1;}", shortCircuit: true };
+    if (specifier === "@/lib/security/rate-limits") return { url: "data:text/javascript,export function guardRateLimit(){return null;}", shortCircuit: true };
+    if (specifier === "@/lib/http/api-route") return { url: "data:text/javascript,export function apiRoute(_name,handler){return handler;}", shortCircuit: true };
+    if (specifier.startsWith("@/")) return { url: new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href, shortCircuit: true };
+    return nextResolve(specifier, context);
+  },
+});
+
+const { GET, POST } = await import("../app/api/cloudflare/chats/route.ts");
+const rows = new Map();
+let principal = null;
+
+const db = {
+  prepare(sql) {
+    let values = [];
+    return {
+      bind(...args) { values = args; return this; },
+      async run() {
+        if (sql.includes("INSERT INTO tflash_chats")) {
+          const [session_id, owner_id, title, created_at, updated_at] = values;
+          if (rows.has(session_id)) return { success: true, meta: { changes: 0 } };
+          rows.set(session_id, { session_id, owner_id, title, created_at, updated_at, deleted_at: null });
+          return { success: true, meta: { changes: 1 } };
+        }
+        throw new Error("Unexpected D1 write");
+      },
+      async all() {
+        if (sql.includes("FROM tflash_chats") && sql.includes("WHERE owner_id=?")) {
+          const [ownerId, limit] = values;
+          return {
+            success: true,
+            results: [...rows.values()]
+              .filter((row) => row.owner_id === ownerId && row.deleted_at === null)
+              .slice(0, limit)
+              .map(({ session_id, title, created_at, updated_at }) => ({ session_id, title, created_at, updated_at })),
+          };
+        }
+        throw new Error("Unexpected D1 query");
+      },
+    };
+  },
+};
+
+globalThis.__cfD1 = db;
+globalThis.__cfPrincipal = null;
+
+function request(method, headers = {}, body = "{}") {
+  return new Request("https://app.test/api/cloudflare/chats", {
+    method,
+    headers: { ...(body !== null ? { "content-type": "application/json" } : {}), ...headers },
+    ...(body !== null ? { body } : {}),
+  });
+}
+
+afterEach(() => {
+  principal = null;
+  globalThis.__cfPrincipal = null;
+  rows.clear();
+});
+
+test("Cloudflare chat API rejects unauthenticated and malformed requests", async () => {
+  assert.equal((await GET(request("GET"))).status, 401);
+  assert.equal((await POST(request("POST"))).status, 401);
+  globalThis.__cfPrincipal = { id: "user-1", kind: "supabase" };
+  assert.equal((await POST(request("POST", {}, null))).status, 415);
+});
+
+test("Supabase sessions are created server-side and isolated by D1 owner", async () => {
+  globalThis.__cfPrincipal = { id: "supabase-user-a", kind: "supabase" };
+  const created = await POST(request("POST", {
+    "x-tflash-expected-user-id": "supabase-user-a",
+    "x-tflash-expected-account-kind": "supabase",
+  }));
+  assert.equal(created.status, 201);
+  const { sessionId } = await created.json();
+  assert.match(sessionId, /^[a-zA-Z0-9_-]{1,200}$/);
+  assert.equal(rows.get(sessionId).owner_id, "supabase-user-a");
+
+  const own = await GET(request("GET", {
+    "x-tflash-expected-user-id": "supabase-user-a",
+    "x-tflash-expected-account-kind": "supabase",
+  }));
+  assert.equal((await own.json()).chats.length, 1);
+
+  globalThis.__cfPrincipal = { id: "supabase-user-b", kind: "supabase" };
+  const other = await GET(request("GET"));
+  assert.equal((await other.json()).chats.length, 0);
+});
+
+test("Vercel sessions use the authenticated Better Auth user as the D1 owner", async () => {
+  globalThis.__cfPrincipal = { id: "vercel:alice", authUserId: "better-auth-user-a", kind: "vercel" };
+  const response = await POST(request("POST", {
+    "x-tflash-expected-user-id": "vercel:alice",
+    "x-tflash-expected-account-kind": "vercel",
+  }));
+  assert.equal(response.status, 201);
+  const { sessionId } = await response.json();
+  assert.equal(rows.get(sessionId).owner_id, "better-auth-user-a");
+});
+
+test("identity mismatch is rejected before a D1 session is created", async () => {
+  globalThis.__cfPrincipal = { id: "user-a", kind: "supabase" };
+  const response = await POST(request("POST", { "x-tflash-expected-user-id": "user-b" }));
+  assert.equal(response.status, 409);
+  assert.equal(rows.size, 0);
+});
