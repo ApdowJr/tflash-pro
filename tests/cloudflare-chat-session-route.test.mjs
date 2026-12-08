@@ -23,10 +23,10 @@ const db = {
     return {
       bind(...args) { values = args; return this; },
       async run() {
-        if (sql.includes("INSERT INTO tflash_chats")) {
-          const [session_id, owner_id, title, created_at, updated_at] = values;
+        if (sql.includes("INSERT INTO tflash_cf_chats")) {
+          const [session_id, owner_id, owner_kind, title, created_at, updated_at] = values;
           if (rows.has(session_id)) return { success: true, meta: { changes: 0 } };
-          rows.set(session_id, { session_id, owner_id, title, created_at, updated_at, deleted_at: null });
+          rows.set(session_id, { session_id, owner_id, owner_kind, title, created_at, updated_at, deleted_at: null });
           return { success: true, meta: { changes: 1 } };
         }
         throw new Error("Unexpected D1 write");
@@ -37,7 +37,7 @@ const db = {
           return {
             success: true,
             results: [...rows.values()]
-              .filter((row) => row.owner_id === ownerId && row.deleted_at === null)
+              .filter((row) => row.owner_id === ownerId && row.owner_kind === ownerKind && row.deleted_at === null)
               .slice(0, limit)
               .map(({ session_id, title, created_at, updated_at }) => ({ session_id, title, created_at, updated_at })),
           };
@@ -82,7 +82,7 @@ test("Supabase sessions are created server-side and isolated by D1 owner", async
   assert.equal(created.status, 201);
   const { sessionId } = await created.json();
   assert.match(sessionId, /^[a-zA-Z0-9_-]{1,200}$/);
-  assert.equal(rows.get(sessionId).owner_id, "supabase-user-a");
+  assert.equal(rows.get(sessionId).owner_id, "supabase-user-a");\n  assert.equal(rows.get(sessionId).owner_kind, "supabase");
 
   const own = await GET(request("GET", {
     "x-tflash-expected-user-id": "supabase-user-a",
@@ -103,7 +103,7 @@ test("Vercel sessions use the authenticated Better Auth user as the D1 owner", a
   }));
   assert.equal(response.status, 201);
   const { sessionId } = await response.json();
-  assert.equal(rows.get(sessionId).owner_id, "better-auth-user-a");
+  assert.equal(rows.get(sessionId).owner_id, "better-auth-user-a");\n  assert.equal(rows.get(sessionId).owner_kind, "vercel");
 });
 
 test("identity mismatch is rejected before a D1 session is created", async () => {
