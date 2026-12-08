@@ -1,6 +1,6 @@
 import { apiRoute } from "@/lib/http/api-route";
 import { getRequestD1Database } from "@/lib/cloudflare/auth";
-import { d1CreateChat, d1ListChats } from "@/lib/cloudflare/chat-store";
+import { d1CreateCloudflareChat, d1ListCloudflareChats } from "@/lib/cloudflare/chat-store";
 import { currentPrincipal } from "@/lib/identity";
 import { guardRateLimit } from "@/lib/security/rate-limits";
 
@@ -37,7 +37,7 @@ async function handleGet(request: Request): Promise<Response> {
   if (!ownerId) return Response.json({ error: "Conversation storage is unavailable for this account." }, { status: 503, headers: noStore });
 
   try {
-    const chats = await d1ListChats(getRequestD1Database() as never, ownerId, 100);
+    const chats = await d1ListCloudflareChats(getRequestD1Database() as never, ownerId, principal.kind as "supabase" | "vercel", 100);
     return Response.json({ chats, storage: "account", runtime: "cloudflare" }, { headers: noStore });
   } catch {
     return Response.json({ error: "Could not load conversations." }, { status: 503, headers: noStore });
@@ -66,7 +66,7 @@ async function handlePost(request: Request): Promise<Response> {
     // returned. The Worker independently verifies the authenticated owner
     // against this D1 row on every HTTP and WebSocket connection.
     const sessionId = crypto.randomUUID();
-    const created = await d1CreateChat(getRequestD1Database() as never, { id: ownerId, sessionId }, null);
+    const created = await d1CreateCloudflareChat(getRequestD1Database() as never, { id: ownerId, kind: principal.kind as "supabase" | "vercel", sessionId }, null);
     if (!created) return Response.json({ error: "Could not start a conversation." }, { status: 503, headers: noStore });
     return Response.json({ sessionId }, { status: 201, headers: noStore });
   } catch {
