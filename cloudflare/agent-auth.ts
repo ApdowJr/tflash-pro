@@ -2,7 +2,7 @@ import { routeAgentRequest } from "agents/routing";
 import { createAuth, type AuthD1Binding } from "@/lib/auth";
 import { vercelPrincipal } from "@/lib/auth-vercel";
 import { requestSupabase } from "@/lib/supabase/request";
-import { d1GetChat } from "@/lib/cloudflare/chat-store";
+import { d1GetCloudflareChat } from "@/lib/cloudflare/chat-store";
 
 type ChatAgentWorkerEnv = {
   readonly DB: AuthD1Binding;
