@@ -68,7 +68,7 @@ test("custom Worker routes the agent before delegating to OpenNext", () => {
 
 test("Wrangler declares the SQLite chat agent binding and migration", () => {
   assert.match(wrangler, /"name":\s*"ChatAgent",\s*"class_name":\s*"ChatAgent"/);
-  assert.match(wrangler, /"ChatAgent":\s*\{\s*"type":\s*"durable-object",\s*"storage":\s*"sqlite"/);
+  assert.match(wrangler, /"new_sqlite_classes":\s*\["ChatStream",\s*"ChatAgent"\]/);
   assert.match(wrangler, /"new_sqlite_classes":\s*\["ChatAgent"\]/);
 });
 
