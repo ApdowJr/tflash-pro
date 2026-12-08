@@ -61,10 +61,19 @@ jobs:
       - name: Build OpenNext Cloudflare bundle
         run: corepack pnpm build:cloudflare
 
-      # The isolated script is created by this deployment. Required secrets are
-      # applied immediately afterward; no existing tflash-pro script is touched.
-      - name: Deploy isolated Worker
+      # First create the isolated script with workers.dev disabled. This keeps
+      # the app unreachable while its required runtime secrets are installed.
+      - name: Deploy isolated Worker privately
+        shell: bash
         run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("wrangler.jsonc")
+          config = json.loads(path.read_text())
+          config["workers_dev"] = False
+          path.write_text(json.dumps(config, indent=2) + "\\n")
+          PY
           corepack pnpm exec wrangler deploy --config wrangler.jsonc --var "APP_URL:$APP_URL"
 
       - name: Set required runtime secrets
@@ -73,3 +82,16 @@ jobs:
           set -euo pipefail
           printf '%s' "$TFLASH_SESSION_SECRET" | corepack pnpm exec wrangler secret put TFLASH_SESSION_SECRET --config wrangler.jsonc
           printf '%s' "$PROVIDER_KEYS_SECRET" | corepack pnpm exec wrangler secret put PROVIDER_KEYS_SECRET --config wrangler.jsonc
+
+      - name: Publish Worker after secrets are installed
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("wrangler.jsonc")
+          config = json.loads(path.read_text())
+          config["workers_dev"] = True
+          path.write_text(json.dumps(config, indent=2) + "\\n")
+          PY
+          corepack pnpm exec wrangler deploy --config wrangler.jsonc --var "APP_URL:$APP_URL"
