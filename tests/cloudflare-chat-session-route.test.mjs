@@ -52,10 +52,11 @@ globalThis.__cfD1 = db;
 globalThis.__cfPrincipal = null;
 
 function request(method, headers = {}, body = "{}") {
+  const hasBody = method !== "GET" && method !== "HEAD" && body !== null;
   return new Request("https://app.test/api/cloudflare/chats", {
     method,
     headers: { ...(body !== null ? { "content-type": "application/json" } : {}), ...headers },
-    ...(body !== null ? { body } : {}),
+    ...(hasBody ? { body } : {}),
   });
 }
 
