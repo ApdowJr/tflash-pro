@@ -18,12 +18,8 @@
       { "name": "ChatAgent", "class_name": "ChatAgent" }
     ]
   },
-  "exports": {
-    "ChatStream": { "type": "durable-object", "storage": "sqlite" },
-    "ChatAgent": { "type": "durable-object", "storage": "sqlite" }
-  },
   "migrations": [
-    { "tag": "v1-chat-agent", "new_sqlite_classes": ["ChatAgent"] }
+    { "tag": "v1-chat-agent", "new_sqlite_classes": ["ChatStream", "ChatAgent"] }
   ],
   "d1_databases": [
     {
