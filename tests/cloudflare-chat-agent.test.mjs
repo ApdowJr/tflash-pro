@@ -57,7 +57,6 @@ test("HTTP and WebSocket agent requests are authenticated before routing", () =>
   assert.match(auth, /vercelPrincipal\(request\.headers, auth\)/);
   assert.match(auth, /requestSupabase\(request\)/);
   assert.match(auth, /d1GetChat\(env\.DB as never/);
-  assert.match(auth, /d1GetChat\(env\.DB as never/);
   assert.match(auth, /headers\.set\("x-tflash-owner-id", ownerId\)/);
 });
 
